@@ -360,16 +360,37 @@ body::after {
 }
 
 /* Opération, difficulté ou posée pas encore au programme du niveau choisi.
-   L'atténuation passe par la FONCTION de filtre opacity() et non par la
-   propriété opacity : les cartes entrent avec l'animation screenPop en
-   fill-mode both, dont le 100 % maintient opacity: 1 — et une valeur
-   d'animation l'emporte sur toute déclaration. Mesuré : la propriété restait
-   à 1 sur une carte désactivée, qui ne se distinguait pas d'une active. */
+   Le bouton entier passe en niveaux de gris, mais seuls son symbole et son
+   titre s'atténuent : la ligne « dès le CE1 » reste en couleur pleine, parce
+   qu'elle EST l'information. Atténuer tout le bouton la rendait illisible
+   (#bdbdbd sur blanc, contraste d'environ 1,9:1).
+   ⚠️ L'atténuation porte sur les ENFANTS, jamais sur le bouton par la propriété
+   opacity : les cartes entrent avec l'animation screenPop en fill-mode both,
+   dont le 100 % maintient opacity: 1 sur la carte — et une valeur d'animation
+   l'emporte sur toute déclaration. Mesuré : la propriété restait à 1. */
 .operation-card:disabled,
 .mode-btn:disabled,
 .multi-btn:disabled {
-    filter: grayscale(1) opacity(0.45);
+    filter: grayscale(1);
     cursor: default;
+}
+
+.operation-card:disabled .operation-symbol,
+.operation-card:disabled .operation-name,
+.mode-btn:disabled .mode-icon,
+.mode-btn:disabled .mode-title,
+.mode-btn:disabled .mode-details,
+.multi-btn:disabled .multi-icon,
+.multi-btn:disabled .multi-title,
+.multi-btn:disabled .multi-arrow {
+    opacity: 0.35;
+}
+
+.operation-card:disabled .operation-desc,
+.mode-btn:disabled .mode-questions,
+.multi-btn:disabled .multi-details {
+    color: var(--text);
+    font-weight: 600;
 }
 
 .operation-card:disabled:active {
@@ -1046,14 +1067,32 @@ body::after {
     margin-bottom: 0;
 }
 
+/* Colonne de nom à largeur FIXE : la piste (.lane-bar, flex: 1) prenait
+   jusque-là ce que le nom lui laissait, et la largeur d'une progression est un
+   pourcentage de sa piste. Mesuré à 320 px : « Marie-Charlotte · CM2 » face à
+   « Léa · CP » donnait des pistes de 60 et 134 px — à score égal, les deux
+   fusées n'étaient pas au même endroit. Le niveau a sa propre ligne, pour qu'un
+   prénom long se tronque sans l'emporter. */
 .lane-name {
+    flex: 0 0 72px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
     color: white;
-    font-size: 0.8rem;
     font-weight: 600;
-    min-width: 65px;
+}
+
+.lane-player {
+    font-size: 0.8rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.lane-level {
+    font-size: 0.65rem;
+    opacity: 0.75;
 }
 
 .lane-bar {
@@ -1805,7 +1844,10 @@ body::after {
 
     /* Race track responsive */
     .lane-name {
-        min-width: 50px;
+        flex-basis: 60px;
+    }
+
+    .lane-player {
         font-size: 0.7rem;
     }
 

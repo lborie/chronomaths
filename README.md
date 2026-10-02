@@ -18,15 +18,15 @@ Pour l'instant, tous les calculs portent sur des nombres entiers. Les décimaux 
 
 ### Choix de l'opération
 
-L'enfant commence par choisir l'opération qu'il souhaite travailler :
-- **Additions** (+) — Calcul mental avec difficulté mixte
-- **Soustractions** (−) — Calcul mental, résultat toujours positif
-- **Multiplications** (×) — Tables de 2 à 10
-- **Divisions** (÷) — Tables de 2 à 10, résultat exact
+L'enfant choisit ensuite l'opération qu'elle souhaite travailler. Chaque carte rappelle ce que l'opération couvre à son niveau (« Jusqu'à 100 » en addition au CP, « Tables, × 10 » en multiplication au CE1…) :
+- **Additions** (+) — dès le CP
+- **Soustractions** (−) — dès le CP, résultat toujours positif
+- **Multiplications** (×) — dès le CE1, des tables jusqu'aux grands produits du CM2
+- **Divisions** (÷) — dès le CE2, résultat toujours exact
 
 ### Modes de jeu
 
-Tous les modes sont disponibles pour les quatre opérations (sauf opérations posées, non disponibles pour la division).
+Tous les modes sont disponibles pour chaque opération ouverte au niveau choisi. Les opérations posées n'existent pas pour la division, et chacune de leurs difficultés ouvre à partir de son niveau : l'addition posée dès le CP, la soustraction dès le CE1, la multiplication dès le CE2.
 
 | Mode | Durée | Calculs | Difficulté |
 |------|-------|---------|------------|

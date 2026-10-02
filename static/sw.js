@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chronomaths-v21';
+const CACHE_NAME = 'chronomaths-v22';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

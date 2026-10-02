@@ -28,13 +28,6 @@ function markLongQuestion(container, a, b) {
     container.classList.toggle('question-long', formatNumber(a).length + formatNumber(b).length > 7);
 }
 
-// raceLaneName affiche « Léa · CP ». Un identifiant inconnu — levels.json en
-// cache plus ancien que le serveur — laisse le prénom seul.
-function raceLaneName(name, levelId) {
-    const level = levelName(levelId);
-    return level ? `${name} · ${level}` : name;
-}
-
 // ============================================================
 // SOLO MODE - État du jeu
 // ============================================================
@@ -443,8 +436,29 @@ function cleanupScreen(screenName) {
     }
 }
 
+// Écrans calculés pour un couple opération-niveau. Le niveau se change sur
+// l'accueil SANS entrée d'historique : Retour puis Avancer, ou un rechargement
+// suivi de Retour, ramenaient sur un écran calculé pour un autre couple — Sprint
+// y levait une TypeError (levelsData.operations.division.cp n'existe pas).
+const LEVEL_SCREENS = ['modes', 'poseeDifficulty', 'posee', 'tableSelect'];
+
+// needsLevel dit si l'écran cible dépend du niveau. L'écran de jonction est
+// partagé avec le Puissance 4 et la bataille navale, qui l'ignorent : seule la
+// course, reconnaissable à son retour vers les modes, en dépend.
+function needsLevel(target) {
+    return LEVEL_SCREENS.includes(target) || (target === 'multiJoin' && onlineFlow.back === 'modes');
+}
+
 window.addEventListener('popstate', (event) => {
-    const target = event.state && event.state.screen ? event.state.screen : 'home';
+    let target = event.state && event.state.screen ? event.state.screen : 'home';
+    if (needsLevel(target)) {
+        if (levelsData && config.level && levelAvailable(config.operation, config.level)) {
+            updateModesScreen();
+        } else {
+            target = 'home';
+            history.replaceState({ screen: 'home' }, '', '#home');
+        }
+    }
     cleanupScreen(getActiveScreen());
     showScreen(target, false);
 });
@@ -1688,6 +1702,8 @@ const multiEl = {
     joinForm: document.getElementById('join-form'),
     player1Name: document.getElementById('player1-name'),
     player2Name: document.getElementById('player2-name'),
+    player1Level: document.getElementById('player1-level'),
+    player2Level: document.getElementById('player2-level'),
     player1Score: document.getElementById('player1-score'),
     player2Score: document.getElementById('player2-score'),
     player1Progress: document.getElementById('player1-progress'),
@@ -1766,8 +1782,14 @@ function joinRace(name) {
 }
 
 function startMultiRace(msg) {
-    multiEl.player1Name.textContent = raceLaneName(multi.playerName, config.level);
-    multiEl.player2Name.textContent = raceLaneName(multi.opponentName, multi.opponentLevel);
+    multiEl.player1Name.textContent = multi.playerName;
+    multiEl.player2Name.textContent = multi.opponentName;
+    // Le niveau a sa propre ligne sous le prénom : la colonne des noms est de
+    // largeur fixe, donc un prénom long se tronque sans emporter le niveau.
+    // Un identifiant inconnu — levels.json en cache plus ancien que le serveur —
+    // laisse la ligne vide (levelName renvoie '').
+    multiEl.player1Level.textContent = levelName(config.level);
+    multiEl.player2Level.textContent = levelName(multi.opponentLevel);
 
     multiEl.player1Score.textContent = '0';
     multiEl.player2Score.textContent = '0';
