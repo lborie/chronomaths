@@ -145,6 +145,18 @@ func TestLevelsRejectsInvalidFiles(t *testing.T) {
 		{"posée en division", func(m map[string]any) {
 			path(m, "posee")["division"] = map[string]any{"easy": "cm1", "medium": "cm1", "hard": "cm1"}
 		}, "posee"},
+		// encoding/json associe les champs sans tenir compte de la casse : Go
+		// lirait « W » comme w, app.js non — les deux interpréteurs liraient
+		// alors deux tables différentes.
+		{"clé à la mauvaise casse", func(m map[string]any) {
+			f := firstFamily(m, "addition", "cp")
+			f["W"] = f["w"]
+			delete(f, "w")
+		}, "case-sensitive"},
+		// Go lit null comme « absent », app.js compare r > null, soit r > 0.
+		{"rmax null", func(m map[string]any) { firstFamily(m, "addition", "cp")["rmax"] = nil }, "null"},
+		{"posée absente", func(m map[string]any) { delete(m, "posee") }, "posee"},
+		{"posée sans soustraction", func(m map[string]any) { delete(path(m, "posee"), "subtraction") }, "posee"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -156,6 +168,16 @@ func TestLevelsRejectsInvalidFiles(t *testing.T) {
 				t.Fatalf("erreur = %q, attendu une mention de %q", err, c.want)
 			}
 		})
+	}
+}
+
+// TestLevelsRejectsTrailingData : un seul Decode lit la première valeur et
+// ignore la suite ; app.js, lui, échoue sur JSON.parse et affiche « Vérifie ta
+// connexion », alors que la connexion n'y est pour rien.
+func TestLevelsRejectsTrailingData(t *testing.T) {
+	raw := append(realLevelsJSON(t), []byte(" }}} garbage")...)
+	if _, err := parseLevels(raw); err == nil || !strings.Contains(err.Error(), "trailing") {
+		t.Fatalf("erreur = %v, attendu un refus des données après la table", err)
 	}
 }
 

@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"math/rand"
+	"slices"
 )
 
 // ============================================================
@@ -29,6 +31,8 @@ const defaultLevel = "ce2"
 const maxDrawTries = 100
 
 var levelOps = []string{"addition", "subtraction", "multiplication", "division"}
+
+var poseeOps = []string{"addition", "subtraction", "multiplication"}
 
 var poseeDiffs = []string{"easy", "medium", "hard"}
 
@@ -169,10 +173,94 @@ func parseLevels(raw []byte) (*levelTable, error) {
 	if err := dec.Decode(&t); err != nil {
 		return nil, err
 	}
+	// Un seul Decode lit la première valeur et ignore la suite. app.js, lui,
+	// échoue sur JSON.parse : une accolade de trop en fin de fichier casserait
+	// le solo tout en laissant démarrer le serveur.
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, errors.New("trailing data after the levels table")
+	}
+	if err := checkShape(raw); err != nil {
+		return nil, err
+	}
 	if err := t.validate(); err != nil {
 		return nil, err
 	}
 	return &t, nil
+}
+
+// checkShape refuse ce qu'encoding/json laisse passer en silence alors qu'app.js
+// le lirait autrement — les deux interpréteurs liraient alors deux tables
+// différentes. D'une part la casse : Go associe « W » au champ w, le JS ne lit
+// que f.w. D'autre part null : Go y voit un champ absent, le JS compare
+// r > null, c'est-à-dire r > 0, et rejette tout.
+//
+// Toutes les assertions de type sont en forme sûre : une clé MANQUANTE n'est pas
+// une clé null, le décodage typé l'accepte, et c'est validate qui dit ensuite ce
+// qui manque. Une assertion directe ferait paniquer init() au lieu d'un refus
+// propre.
+func checkShape(raw []byte) error {
+	var root map[string]any
+	if err := json.Unmarshal(raw, &root); err != nil {
+		return err
+	}
+	if err := exactKeys("root", root, "levels", "operations", "posee"); err != nil {
+		return err
+	}
+	levelList, _ := root["levels"].([]any)
+	for i, l := range levelList {
+		if err := exactKeys(fmt.Sprintf("levels[%d]", i), l, "id", "name"); err != nil {
+			return err
+		}
+	}
+	ops, _ := root["operations"].(map[string]any)
+	for op, byLevel := range ops {
+		levelMap, _ := byLevel.(map[string]any)
+		for level, cfg := range levelMap {
+			where := op + "/" + level
+			if err := exactKeys(where, cfg, "label", "families"); err != nil {
+				return err
+			}
+			families, _ := cfg.(map[string]any)["families"].([]any)
+			for i, f := range families {
+				fw := fmt.Sprintf("%s family %d", where, i)
+				if err := exactKeys(fw, f, "note", "w", "a", "q", "b", "rmin", "rmax", "swap", "carry"); err != nil {
+					return err
+				}
+				for _, k := range []string{"a", "q", "b"} {
+					if o, isRange := f.(map[string]any)[k].(map[string]any); isRange {
+						if err := exactKeys(fw+" "+k, o, "min", "max", "step"); err != nil {
+							return err
+						}
+					}
+				}
+			}
+		}
+	}
+	posee, _ := root["posee"].(map[string]any)
+	for op, diffs := range posee {
+		if err := exactKeys("posee "+op, diffs, poseeDiffs...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// exactKeys exige un objet dont toutes les clés figurent, à la casse près, dans
+// allowed, et dont aucune valeur n'est null.
+func exactKeys(where string, v any, allowed ...string) error {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return fmt.Errorf("%s: expected an object", where)
+	}
+	for k, val := range m {
+		if !slices.Contains(allowed, k) {
+			return fmt.Errorf("%s: unknown field %q (keys are case-sensitive)", where, k)
+		}
+		if val == nil {
+			return fmt.Errorf("%s: %q is null", where, k)
+		}
+	}
+	return nil
 }
 
 func (t *levelTable) validate() error {
@@ -231,8 +319,16 @@ func (t *levelTable) validate() error {
 // validatePosee contrôle aussi la partie que seul le front lit : c'est le
 // serveur qui embarque le fichier, c'est donc lui qui le garde cohérent.
 func (t *levelTable) validatePosee() error {
+	// Les trois opérations sont exigées : app.js lit levelsData.posee[op] sans
+	// garde, et un bloc absent lèverait une TypeError à chaque clic sur une
+	// carte d'opération.
+	for _, op := range poseeOps {
+		if _, ok := t.Posee[op]; !ok {
+			return fmt.Errorf("posee: missing operation %q", op)
+		}
+	}
 	for op, diffs := range t.Posee {
-		if op != "addition" && op != "subtraction" && op != "multiplication" {
+		if !slices.Contains(poseeOps, op) {
 			return fmt.Errorf("posee: unknown operation %q", op)
 		}
 		if len(diffs) != len(poseeDiffs) {
