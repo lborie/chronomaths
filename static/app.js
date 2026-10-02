@@ -14,6 +14,27 @@ function randInt(min, max) {
     return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
+// formatNumber écrit un nombre à la française (720 163), comme le programme.
+// Sans séparateur, une enfant de CM ne lit pas un nombre à six chiffres.
+function formatNumber(n) {
+    return n.toLocaleString('fr-FR');
+}
+
+// markLongQuestion passe la question en police réduite (.question-long) quand
+// ses deux opérandes dépassent 7 caractères à eux deux, séparateurs compris :
+// « 47 + 8 » garde sa grande police, « 99 999 + 39 » passe en 1,8 rem. Seuil
+// mesuré sur des questions-témoins du CP au CM2, à 320 et 375 px.
+function markLongQuestion(container, a, b) {
+    container.classList.toggle('question-long', formatNumber(a).length + formatNumber(b).length > 7);
+}
+
+// raceLaneName affiche « Léa · CP ». Un identifiant inconnu — levels.json en
+// cache plus ancien que le serveur — laisse le prénom seul.
+function raceLaneName(name, levelId) {
+    const level = levelName(levelId);
+    return level ? `${name} · ${level}` : name;
+}
+
 // ============================================================
 // SOLO MODE - État du jeu
 // ============================================================
@@ -622,8 +643,9 @@ function updateTimer() {
 
 function showQuestion() {
     const question = state.questions[state.currentQuestion];
-    elements.num1.textContent = question.a;
-    elements.num2.textContent = question.b;
+    elements.num1.textContent = formatNumber(question.a);
+    elements.num2.textContent = formatNumber(question.b);
+    markLongQuestion(elements.num1.parentElement, question.a, question.b);
     elements.currentQuestion.textContent = state.currentQuestion + 1;
 
     const progress = (state.currentQuestion / state.totalQuestions) * 100;
@@ -646,7 +668,7 @@ function checkAnswer(userAnswer) {
         elements.feedback.className = 'feedback correct';
     } else {
         state.wrong++;
-        elements.feedback.textContent = `${question.a} ${op} ${question.b} = ${question.answer}`;
+        elements.feedback.textContent = `${formatNumber(question.a)} ${op} ${formatNumber(question.b)} = ${formatNumber(question.answer)}`;
         elements.feedback.className = 'feedback wrong';
     }
 
@@ -702,7 +724,7 @@ function endGame(timeout) {
         errors.forEach(e => {
             const span = document.createElement('span');
             span.className = 'error-item';
-            span.textContent = `${e.question.a} ${op} ${e.question.b} = ${e.question.answer}`;
+            span.textContent = `${formatNumber(e.question.a)} ${op} ${formatNumber(e.question.b)} = ${formatNumber(e.question.answer)}`;
             elements.errorsList.appendChild(span);
         });
     } else {
@@ -1498,7 +1520,7 @@ const session = {
 //   onLost  : appelé si le flux se ferme de façon inattendue
 //   onError : appelé si le join échoue
 // Retourne true si la session est ouverte.
-async function sessionJoin({ game, operation, name, on, onLost, onError }) {
+async function sessionJoin({ game, operation, level, name, on, onLost, onError }) {
     sessionClose();
     session.name = name;
     // Capturé après sessionClose(), qui incrémente le compteur : toute
@@ -1510,7 +1532,7 @@ async function sessionJoin({ game, operation, name, on, onLost, onError }) {
         const res = await fetch('/api/join', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ game, name, operation })
+            body: JSON.stringify({ game, name, operation, level })
         });
         if (!res.ok) {
             if (session.epoch === epoch && onError) onError();
@@ -1656,6 +1678,7 @@ const WIN_SCORE = 20;
 const multi = {
     playerName: '',
     opponentName: '',
+    opponentLevel: '',
     myScore: 0,
     opponentScore: 0
 };
@@ -1708,6 +1731,7 @@ function joinRace(name) {
     sessionJoin({
         game: 'race',
         operation: config.operation,
+        level: config.level,
         name,
         on: {
             waiting: () => {
@@ -1717,6 +1741,7 @@ function joinRace(name) {
             },
             start: (msg) => {
                 multi.opponentName = msg.opponent;
+                multi.opponentLevel = msg.opponentLevel || '';
                 multi.myScore = 0;
                 multi.opponentScore = 0;
                 startMultiRace(msg);
@@ -1741,8 +1766,8 @@ function joinRace(name) {
 }
 
 function startMultiRace(msg) {
-    multiEl.player1Name.textContent = multi.playerName;
-    multiEl.player2Name.textContent = multi.opponentName;
+    multiEl.player1Name.textContent = raceLaneName(multi.playerName, config.level);
+    multiEl.player2Name.textContent = raceLaneName(multi.opponentName, multi.opponentLevel);
 
     multiEl.player1Score.textContent = '0';
     multiEl.player2Score.textContent = '0';
@@ -1750,8 +1775,9 @@ function startMultiRace(msg) {
     multiEl.player2Progress.style.width = '0%';
 
     multiEl.multiOperator.textContent = getOperatorSymbol();
-    multiEl.multiNum1.textContent = msg.question.a;
-    multiEl.multiNum2.textContent = msg.question.b;
+    multiEl.multiNum1.textContent = formatNumber(msg.question.a);
+    multiEl.multiNum2.textContent = formatNumber(msg.question.b);
+    markLongQuestion(multiEl.multiNum1.parentElement, msg.question.a, msg.question.b);
 
     multiEl.multiFeedback.textContent = '';
     multiEl.multiFeedback.className = 'feedback';
@@ -1772,15 +1798,16 @@ function handleScoreUpdate(msg) {
         feedbackEl.className = 'feedback correct';
         animateRocket('player1');
     } else {
-        feedbackEl.textContent = `-3 ! La r\u00e9ponse \u00e9tait ${msg.correctAnswer}`;
+        feedbackEl.textContent = `-3 ! La r\u00e9ponse \u00e9tait ${formatNumber(msg.correctAnswer)}`;
         feedbackEl.className = 'feedback wrong';
         animateRocketBack('player1');
     }
 
     updateRaceTrack();
 
-    multiEl.multiNum1.textContent = msg.question.a;
-    multiEl.multiNum2.textContent = msg.question.b;
+    multiEl.multiNum1.textContent = formatNumber(msg.question.a);
+    multiEl.multiNum2.textContent = formatNumber(msg.question.b);
+    markLongQuestion(multiEl.multiNum1.parentElement, msg.question.a, msg.question.b);
 
     multiEl.multiAnswerInput.value = '';
     multiEl.multiAnswerInput.focus();

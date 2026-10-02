@@ -479,6 +479,22 @@ body::after {
     color: var(--accent-dark);
 }
 
+/* Questions longues (CE2 et au-delà). La classe est posée par markLongQuestion
+   (app.js) ; spécificité (0,2,0), elle l'emporte sur les tailles des media
+   queries. Mesuré : à 375 px, toute question tient alors sur une ligne sauf les
+   millions du CM2 (deux lignes) ; à 320 px, deux lignes au plus. Tenir sur une
+   seule ligne à 320 px exigerait des chiffres vers 1,3 rem, trop petits pour une
+   enfant : on accepte la seconde ligne. Les nombres, eux, ne se coupent jamais —
+   formatNumber sépare les milliers par une espace fine INSÉCABLE (U+202F). */
+.question-long .number {
+    font-size: 1.8rem;
+}
+
+.question-long .operator,
+.question-long .equals {
+    font-size: 1.5rem;
+}
+
 .equals {
     font-size: 2.5rem;
     color: var(--accent-dark);
@@ -1670,6 +1686,37 @@ body::after {
        0.45rem les ramène sur une seule ; min-width garde les 44 px tactiles. */
     .level-btn {
         padding: 0.4rem 0.45rem;
+    }
+
+    /* La boîte de la question ne faisait que 172 px de large à 320 px : les
+       marges de l'écran de jeu et de la carte en prenaient 148. Même « 47 + 8 =
+       ? » passait sur deux lignes, avant même les niveaux. Rendues ici, elles
+       donnent 236 px. */
+    #screen-game {
+        padding: 1rem;
+    }
+
+    .question-card {
+        padding: 1rem 0.5rem;
+    }
+
+    .question {
+        gap: 0.4rem;
+    }
+
+    /* Même raison pour la course, qui a sa propre carte : 196 px de boîte à
+       320 px, trois lignes pour les millions du CM2 ; 236 px une fois les
+       marges rendues, comme le solo. */
+    .race-container {
+        padding: 1rem;
+    }
+
+    .race-question-card {
+        padding: 1rem 0.5rem;
+    }
+
+    .race-question {
+        gap: 0.4rem;
     }
 
     .operation-choice {
