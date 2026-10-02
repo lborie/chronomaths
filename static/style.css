@@ -311,6 +311,72 @@ body::after {
 }
 
 /* ============================================================
+   SÉLECTEUR DE NIVEAU
+   Classe dédiée .level-btn : ne jamais réutiliser .operation-card, branchée
+   globalement sur config.operation.
+   ============================================================ */
+.level-picker {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+}
+
+.level-picker-label {
+    font-weight: 600;
+    color: var(--text-light);
+}
+
+.level-options {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem;
+}
+
+.level-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.4rem 0.7rem;
+    border: 2px solid var(--primary);
+    border-radius: 0.75rem;
+    background: white;
+    color: var(--text);
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.level-btn[aria-checked="true"] {
+    background: var(--primary);
+    color: white;
+}
+
+.level-btn:focus-visible {
+    outline: 3px solid var(--primary-dark);
+    outline-offset: 2px;
+}
+
+/* Opération, difficulté ou posée pas encore au programme du niveau choisi.
+   L'atténuation passe par la FONCTION de filtre opacity() et non par la
+   propriété opacity : les cartes entrent avec l'animation screenPop en
+   fill-mode both, dont le 100 % maintient opacity: 1 — et une valeur
+   d'animation l'emporte sur toute déclaration. Mesuré : la propriété restait
+   à 1 sur une carte désactivée, qui ne se distinguait pas d'une active. */
+.operation-card:disabled,
+.mode-btn:disabled,
+.multi-btn:disabled {
+    filter: grayscale(1) opacity(0.45);
+    cursor: default;
+}
+
+.operation-card:disabled:active {
+    transform: none;
+}
+
+/* ============================================================
    ÉCRAN DE JEU
    ============================================================ */
 #screen-game {
@@ -1599,6 +1665,13 @@ body::after {
 }
 
 @media (max-width: 400px) {
+    /* Les cinq pastilles de niveau demandent 310 px à padding normal, pour
+       288 disponibles à 320 px (mesuré) : elles passaient sur deux lignes.
+       0.45rem les ramène sur une seule ; min-width garde les 44 px tactiles. */
+    .level-btn {
+        padding: 0.4rem 0.45rem;
+    }
+
     .operation-choice {
         grid-template-columns: 1fr;
     }
@@ -1766,37 +1839,37 @@ body::after {
    HOVER - only for devices with a pointer (not touch)
    ============================================================ */
 @media (hover: hover) and (pointer: fine) {
-    .mode-btn:hover {
+    .mode-btn:not(:disabled):hover {
         border-color: var(--primary);
         transform: translateX(5px) scale(1.02);
         box-shadow: 0 8px 25px rgba(255, 107, 107, 0.25);
     }
 
-    .multi-btn:hover {
+    .multi-btn:not(:disabled):hover {
         border-color: var(--accent-dark);
         transform: translateX(5px) scale(1.02);
         box-shadow: 0 8px 25px rgba(254, 202, 87, 0.35);
     }
 
-    .op-multiply:hover {
+    .op-multiply:not(:disabled):hover {
         transform: scale(1.03);
         box-shadow: 0 12px 30px rgba(255, 107, 107, 0.3);
         border-color: var(--primary-dark);
     }
 
-    .op-add:hover {
+    .op-add:not(:disabled):hover {
         transform: scale(1.03);
         box-shadow: 0 12px 30px rgba(46, 213, 115, 0.3);
         border-color: #1abc9c;
     }
 
-    .op-subtract:hover {
+    .op-subtract:not(:disabled):hover {
         transform: scale(1.03);
         box-shadow: 0 12px 30px rgba(72, 219, 251, 0.3);
         border-color: var(--secondary-dark);
     }
 
-    .op-divide:hover {
+    .op-divide:not(:disabled):hover {
         transform: scale(1.03);
         box-shadow: 0 12px 30px rgba(165, 94, 234, 0.3);
         border-color: #8e44ad;

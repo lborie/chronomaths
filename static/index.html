@@ -26,28 +26,34 @@
                 <span class="emoji">⏱️</span>
             </h1>
             <p id="home-subtitle" class="subtitle">Que veux-tu travailler ?</p>
+            <div class="level-picker">
+                <span id="level-picker-label" class="level-picker-label">Je suis en :</span>
+                <!-- Pastilles générées depuis levels.json par renderLevelPicker. Classe
+                     dédiée .level-btn : ne jamais réutiliser .operation-card. -->
+                <div id="level-options" class="level-options" role="radiogroup" aria-labelledby="level-picker-label"></div>
+            </div>
 
             <div class="mode-selection">
                 <div class="operation-choice">
-                    <button class="operation-card op-add" data-operation="addition">
+                    <button class="operation-card op-add" data-operation="addition" disabled>
                         <span class="operation-symbol">+</span>
                         <span class="operation-name">Additions</span>
-                        <span class="operation-desc">Calcul mental</span>
+                        <span class="operation-desc"></span>
                     </button>
-                    <button class="operation-card op-subtract" data-operation="subtraction">
+                    <button class="operation-card op-subtract" data-operation="subtraction" disabled>
                         <span class="operation-symbol">−</span>
                         <span class="operation-name">Soustractions</span>
-                        <span class="operation-desc">Calcul mental</span>
+                        <span class="operation-desc"></span>
                     </button>
-                    <button class="operation-card op-multiply" data-operation="multiplication">
+                    <button class="operation-card op-multiply" data-operation="multiplication" disabled>
                         <span class="operation-symbol">×</span>
                         <span class="operation-name">Multiplications</span>
-                        <span class="operation-desc">Tables de 2 à 10</span>
+                        <span class="operation-desc"></span>
                     </button>
-                    <button class="operation-card op-divide" data-operation="division">
+                    <button class="operation-card op-divide" data-operation="division" disabled>
                         <span class="operation-symbol">÷</span>
                         <span class="operation-name">Divisions</span>
-                        <span class="operation-desc">Tables de 2 à 10</span>
+                        <span class="operation-desc"></span>
                     </button>
                 </div>
 

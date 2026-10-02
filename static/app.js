@@ -189,7 +189,125 @@ async function loadLevels() {
     onLevelsLoaded();
 }
 
-function onLevelsLoaded() {}
+const LEVEL_STORAGE_KEY = 'chronomaths-level';
+const POSEE_DIFFS = ['easy', 'medium', 'hard'];
+
+function levelIndex(id) {
+    return levelsData.levels.findIndex(l => l.id === id);
+}
+
+// levelName renvoie le nom affiché d'un niveau, '' s'il est inconnu — par
+// exemple un identifiant venu d'un serveur plus récent que le levels.json en
+// cache.
+function levelName(id) {
+    const l = levelsData && levelsData.levels.find(x => x.id === id);
+    return l ? l.name : '';
+}
+
+function levelAvailable(op, level) {
+    return Boolean(levelsData.operations[op] && levelsData.operations[op][level]);
+}
+
+// levelStartOf donne le nom du premier niveau où l'opération existe, pour les
+// cartes grisées « dès le CE1 ».
+function levelStartOf(op) {
+    const l = levelsData.levels.find(x => levelAvailable(op, x.id));
+    return l ? l.name : '';
+}
+
+// levelReached dit si le niveau choisi atteint le niveau d'entrée `min`.
+function levelReached(min) {
+    return Boolean(config.level) && levelIndex(config.level) >= levelIndex(min);
+}
+
+function readStoredLevel() {
+    try {
+        return localStorage.getItem(LEVEL_STORAGE_KEY);
+    } catch (err) {
+        return null; // navigation privée : rien n'est retenu
+    }
+}
+
+function storeLevel(id) {
+    try {
+        localStorage.setItem(LEVEL_STORAGE_KEY, id);
+    } catch (err) {
+        // navigation privée : le choix vaut pour la visite, il n'est pas retenu
+    }
+}
+
+function onLevelsLoaded() {
+    const stored = readStoredLevel();
+    // Un niveau mémorisé inconnu (ancienne version, clé modifiée) est ignoré.
+    config.level = stored && levelIndex(stored) >= 0 ? stored : null;
+    renderLevelPicker();
+    updateOperationCards();
+}
+
+function renderLevelPicker() {
+    const box = document.getElementById('level-options');
+    box.textContent = '';
+    levelsData.levels.forEach(l => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'level-btn';
+        btn.setAttribute('role', 'radio');
+        btn.dataset.level = l.id;
+        btn.textContent = l.name;
+        btn.addEventListener('click', () => selectLevel(l.id));
+        box.appendChild(btn);
+    });
+    refreshLevelPicker();
+}
+
+// refreshLevelPicker reflète config.level. Un radiogroup n'offre qu'un arrêt de
+// tabulation : la pastille choisie, ou la première s'il n'y en a aucune ; les
+// flèches déplacent ensuite le choix.
+function refreshLevelPicker() {
+    const btns = document.querySelectorAll('.level-btn');
+    btns.forEach((btn, i) => {
+        const on = btn.dataset.level === config.level;
+        btn.setAttribute('aria-checked', String(on));
+        btn.tabIndex = on || (!config.level && i === 0) ? 0 : -1;
+    });
+}
+
+function selectLevel(id) {
+    config.level = id;
+    storeLevel(id);
+    refreshLevelPicker();
+    updateOperationCards();
+}
+
+document.getElementById('level-options').addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step || !levelsData) return;
+    e.preventDefault();
+    const ids = levelsData.levels.map(l => l.id);
+    const from = ids.indexOf(config.level);
+    const next = from < 0
+        ? ids[step > 0 ? 0 : ids.length - 1]
+        : ids[(from + step + ids.length) % ids.length];
+    selectLevel(next);
+    document.querySelector(`.level-btn[data-level="${next}"]`).focus();
+});
+
+// updateOperationCards adapte les quatre cartes au niveau choisi : le libellé
+// du niveau, ou une carte grisée « dès le CE1 » si l'opération n'y existe pas
+// encore. Sans niveau choisi (première visite), toutes restent inactives.
+function updateOperationCards() {
+    document.getElementById('home-subtitle').textContent = config.level
+        ? 'Que veux-tu travailler ?'
+        : "Choisis d'abord ta classe";
+    document.querySelectorAll('.operation-card').forEach(card => {
+        const op = card.dataset.operation;
+        const desc = card.querySelector('.operation-desc');
+        const open = Boolean(config.level) && levelAvailable(op, config.level);
+        card.disabled = !open;
+        if (!config.level) desc.textContent = '';
+        else desc.textContent = open ? levelsData.operations[op][config.level].label : `dès le ${levelStartOf(op)}`;
+    });
+}
 
 // Révision par table (multiplications) — tables: array de nombres
 function generateTableQuestions(tables, count) {
@@ -329,7 +447,7 @@ function updateModesScreen() {
     };
     const l = labels[op];
     document.getElementById('modes-emoji').textContent = l.emoji;
-    document.getElementById('modes-title-text').textContent = l.title;
+    document.getElementById('modes-title-text').textContent = `${l.title} · ${levelName(config.level)}`;
     document.getElementById('modes-subtitle').textContent = l.subtitle;
 
     // Posée section (hidden for division)
@@ -367,14 +485,24 @@ function updateModesScreen() {
             hard: { details: '4 chiffres', example: 'ex: 5432 − 2876' }
         }
     };
-    if (poseeDetails[op]) {
+    // Une difficulté au-dessus du niveau est grisée « dès le CE2 » ; quand les
+    // trois le sont, c'est le bouton des posées lui-même qui l'est.
+    const poseeEntry = levelsData.posee[op];
+    if (poseeDetails[op] && poseeEntry) {
         const pd = poseeDetails[op];
-        document.getElementById('posee-easy-details').textContent = pd.easy.details;
-        document.getElementById('posee-easy-example').textContent = pd.easy.example;
-        document.getElementById('posee-medium-details').textContent = pd.medium.details;
-        document.getElementById('posee-medium-example').textContent = pd.medium.example;
-        document.getElementById('posee-hard-details').textContent = pd.hard.details;
-        document.getElementById('posee-hard-example').textContent = pd.hard.example;
+        POSEE_DIFFS.forEach(d => {
+            const open = levelReached(poseeEntry[d]);
+            const btn = document.querySelector(`.difficulty-btn[data-difficulty="${d}"]`);
+            btn.disabled = !open;
+            document.getElementById(`posee-${d}-details`).textContent = pd[d].details;
+            document.getElementById(`posee-${d}-example`).textContent =
+                open ? pd[d].example : `dès le ${levelName(poseeEntry[d])}`;
+        });
+        const first = POSEE_DIFFS.map(d => poseeEntry[d])
+            .sort((x, y) => levelIndex(x) - levelIndex(y))[0];
+        const poseeOpen = levelReached(first);
+        document.getElementById('btn-posee').disabled = !poseeOpen;
+        if (!poseeOpen) document.getElementById('posee-btn-desc').textContent = `dès le ${levelName(first)}`;
     }
 
     // Bouton révision
@@ -727,8 +855,10 @@ function generatePosee() {
     } else {
         // addition
         if (diff === 'easy') {
-            poseeState.a = randInt(10, 99);
-            poseeState.b = randInt(10, 99);
+            // Somme plafonnée à 100 : au-delà, un CP ne sait pas lire le
+            // résultat. 47 + 38 reste l'exemple affiché.
+            poseeState.a = randInt(10, 90);
+            poseeState.b = randInt(10, 100 - poseeState.a);
         } else if (diff === 'medium') {
             poseeState.a = randInt(100, 999);
             poseeState.b = randInt(100, 999);
