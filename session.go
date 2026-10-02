@@ -38,10 +38,19 @@ type VariantGame interface {
 	Variant(v string) (string, error)
 }
 
+// LevelGame est implémentée par les jeux qui adaptent leurs questions au
+// niveau scolaire de chaque joueuse (la course de fusées). Level valide le
+// niveau demandé pour la variante déjà résolue et retourne le niveau retenu.
+// La session porte ce niveau sur la joueuse sans jamais l'interpréter.
+type LevelGame interface {
+	Level(variant, level string) (string, error)
+}
+
 type Player struct {
 	ID           string
 	Name         string
-	Index        int // 0 ou 1 dans la room
+	Level        string // niveau scolaire retenu par le jeu (LevelGame), vide sinon
+	Index        int    // 0 ou 1 dans la room
 	events       chan []byte
 	done         chan struct{}
 	sseConnected bool
@@ -78,6 +87,9 @@ type JoinData struct {
 	Game      string `json:"game"`
 	Name      string `json:"name"`
 	Operation string `json:"operation"`
+	// Level est optionnel : un ancien bundle encore servi par le cache du
+	// Service Worker ne l'envoie pas, le jeu applique alors son défaut.
+	Level string `json:"level"`
 }
 
 type WaitingMsg struct {
@@ -132,17 +144,31 @@ func resolveKey(game, variant string) (string, string, Game, error) {
 
 var errRoomFull = errors.New("room full")
 
-// join crée un joueur et l'apparie. Le premier arrivé attend, le second
-// démarre la partie. globalMu est relâché avant tout appel au jeu.
+// join apparie une joueuse sans niveau scolaire : la course retient alors son
+// niveau par défaut, les autres jeux n'en ont pas l'usage.
 func join(gameName, variant, name string) (*Player, *Room, error) {
+	return joinLevel(gameName, variant, "", name)
+}
+
+// joinLevel crée une joueuse et l'apparie. La première arrivée attend, la
+// seconde démarre la partie. globalMu est relâché avant tout appel au jeu.
+func joinLevel(gameName, variant, level, name string) (*Player, *Room, error) {
 	key, resolved, g, err := resolveKey(gameName, variant)
 	if err != nil {
 		return nil, nil, err
 	}
 
+	resolvedLevel := ""
+	if lg, ok := g.(LevelGame); ok {
+		if resolvedLevel, err = lg.Level(resolved, level); err != nil {
+			return nil, nil, err
+		}
+	}
+
 	p := &Player{
 		ID:     generatePlayerID(),
 		Name:   sanitizeName(name),
+		Level:  resolvedLevel,
 		events: make(chan []byte, 16),
 		done:   make(chan struct{}),
 	}
@@ -235,7 +261,7 @@ func handleJoinHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p, _, err := join(d.Game, d.Operation, d.Name)
+	p, _, err := joinLevel(d.Game, d.Operation, d.Level, d.Name)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return

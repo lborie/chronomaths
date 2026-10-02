@@ -25,29 +25,35 @@
                 Chronomaths
                 <span class="emoji">⏱️</span>
             </h1>
-            <p class="subtitle">Que veux-tu travailler ?</p>
+            <p id="home-subtitle" class="subtitle">Que veux-tu travailler ?</p>
+            <div class="level-picker">
+                <span id="level-picker-label" class="level-picker-label">Je suis en :</span>
+                <!-- Pastilles générées depuis levels.json par renderLevelPicker. Classe
+                     dédiée .level-btn : ne jamais réutiliser .operation-card. -->
+                <div id="level-options" class="level-options" role="radiogroup" aria-labelledby="level-picker-label"></div>
+            </div>
 
             <div class="mode-selection">
                 <div class="operation-choice">
-                    <button class="operation-card op-add" data-operation="addition">
+                    <button class="operation-card op-add" data-operation="addition" disabled>
                         <span class="operation-symbol">+</span>
                         <span class="operation-name">Additions</span>
-                        <span class="operation-desc">Calcul mental</span>
+                        <span class="operation-desc"></span>
                     </button>
-                    <button class="operation-card op-subtract" data-operation="subtraction">
+                    <button class="operation-card op-subtract" data-operation="subtraction" disabled>
                         <span class="operation-symbol">−</span>
                         <span class="operation-name">Soustractions</span>
-                        <span class="operation-desc">Calcul mental</span>
+                        <span class="operation-desc"></span>
                     </button>
-                    <button class="operation-card op-multiply" data-operation="multiplication">
+                    <button class="operation-card op-multiply" data-operation="multiplication" disabled>
                         <span class="operation-symbol">×</span>
                         <span class="operation-name">Multiplications</span>
-                        <span class="operation-desc">Tables de 2 à 10</span>
+                        <span class="operation-desc"></span>
                     </button>
-                    <button class="operation-card op-divide" data-operation="division">
+                    <button class="operation-card op-divide" data-operation="division" disabled>
                         <span class="operation-symbol">÷</span>
                         <span class="operation-name">Divisions</span>
-                        <span class="operation-desc">Tables de 2 à 10</span>
+                        <span class="operation-desc"></span>
                     </button>
                 </div>
 
@@ -299,7 +305,10 @@
                         <span class="track-end">20</span>
                     </div>
                     <div class="track-lane">
-                        <span id="player1-name" class="lane-name">Joueur 1</span>
+                        <span class="lane-name">
+                            <span id="player1-name" class="lane-player">Joueur 1</span>
+                            <span id="player1-level" class="lane-level"></span>
+                        </span>
                         <div class="lane-bar">
                             <div id="player1-progress" class="lane-fill player1-fill">
                                 <span class="rocket-icon">🚀</span>
@@ -308,7 +317,10 @@
                         <span id="player1-score" class="lane-score">0</span>
                     </div>
                     <div class="track-lane">
-                        <span id="player2-name" class="lane-name">Joueur 2</span>
+                        <span class="lane-name">
+                            <span id="player2-name" class="lane-player">Joueur 2</span>
+                            <span id="player2-level" class="lane-level"></span>
+                        </span>
                         <div class="lane-bar">
                             <div id="player2-progress" class="lane-fill player2-fill">
                                 <span class="rocket-icon">🚀</span>

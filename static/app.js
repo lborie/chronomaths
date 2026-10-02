@@ -2,7 +2,8 @@
 // CONFIGURATION GLOBALE
 // ============================================================
 const config = {
-    operation: 'multiplication' // 'multiplication' | 'addition' | 'subtraction' | 'division'
+    operation: 'multiplication', // 'multiplication' | 'addition' | 'subtraction' | 'division'
+    level: null // 'cp' | 'ce1' | 'ce2' | 'cm1' | 'cm2' ; null tant qu'aucun niveau n'est choisi
 };
 
 function getOperatorSymbol() {
@@ -11,6 +12,20 @@ function getOperatorSymbol() {
 
 function randInt(min, max) {
     return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+// formatNumber écrit un nombre à la française (720 163), comme le programme.
+// Sans séparateur, une enfant de CM ne lit pas un nombre à six chiffres.
+function formatNumber(n) {
+    return n.toLocaleString('fr-FR');
+}
+
+// markLongQuestion passe la question en police réduite (.question-long) quand
+// ses deux opérandes dépassent 7 caractères à eux deux, séparateurs compris :
+// « 47 + 8 » garde sa grande police, « 99 999 + 39 » passe en 1,8 rem. Seuil
+// mesuré sur des questions-témoins du CP au CM2, à 320 et 375 px.
+function markLongQuestion(container, a, b) {
+    container.classList.toggle('question-long', formatNumber(a).length + formatNumber(b).length > 7);
 }
 
 // ============================================================
@@ -75,118 +90,237 @@ const elements = {
 // GÉNÉRATION DE QUESTIONS
 // ============================================================
 
-// Multiplications : toutes combinaisons tables 2-10
-function generateMultiplicationQuestions(count) {
-    const questions = [];
-    const tables = [2, 3, 4, 5, 6, 7, 8, 9, 10];
+// ============================================================
+// NIVEAUX — table unique static/levels.json
+// Lue ici pour le solo et par levels.go pour la course : les plages de nombres
+// n'existent qu'à un seul endroit. levelDrawFamily doit garder EXACTEMENT la
+// sémantique de drawFamily (levels.go), celle du §5.3 du spec des niveaux.
+// ============================================================
 
-    const allCombinations = [];
-    for (const a of tables) {
-        for (const b of tables) {
-            allCombinations.push({ a, b, answer: a * b });
+// levelsData reste null tant que levels.json n'est pas chargé : les cartes
+// d'opération restent alors inactives.
+let levelsData = null;
+
+const LEVEL_MAX_TRIES = 100;  // aligné sur maxDrawTries (levels.go)
+const LEVEL_DEDUP_TRIES = 20; // retirages pour éviter un doublon dans une série
+
+// levelPick tire uniformément une valeur d'un opérande. Un intervalle n'est
+// jamais déplié en liste : certaines familles couvrent près d'un million de
+// valeurs.
+function levelPick(spec) {
+    if (Array.isArray(spec)) return spec[randInt(0, spec.length - 1)];
+    const step = spec.step || 1;
+    return spec.min + step * randInt(0, Math.floor((spec.max - spec.min) / step));
+}
+
+// levelHasCarry dit si l'opération posée en colonnes produit une retenue.
+function levelHasCarry(op, a, b) {
+    while (a > 0 || b > 0) {
+        const da = a % 10, db = b % 10;
+        if (op === 'addition' && da + db >= 10) return true;
+        if (op === 'subtraction' && da < db) return true;
+        a = Math.floor(a / 10);
+        b = Math.floor(b / 10);
+    }
+    return false;
+}
+
+// levelDrawFamily applique le §5.3 à une famille. Après LEVEL_MAX_TRIES rejets,
+// il garde le dernier tirage : les tests Go rendent ce cas impossible avec le
+// fichier livré.
+function levelDrawFamily(op, fam) {
+    let q = null;
+    for (let i = 0; i < LEVEL_MAX_TRIES; i++) {
+        const b = levelPick(fam.b);
+        let a, r;
+        if (op === 'division') {
+            r = levelPick(fam.q);
+            a = r * b;
+        } else {
+            a = levelPick(fam.a);
+            r = op === 'addition' ? a + b : op === 'subtraction' ? a - b : a * b;
         }
+        q = { a, b, answer: r };
+        if (r < (fam.rmin || 0)) continue;
+        if (fam.rmax !== undefined && r > fam.rmax) continue;
+        if (fam.carry === false && levelHasCarry(op, a, b)) continue;
+        if (fam.swap && Math.random() < 0.5) q = { a: b, b: a, answer: r };
+        return q;
     }
-
-    shuffleArray(allCombinations);
-
-    while (questions.length < count) {
-        const remaining = count - questions.length;
-        questions.push(...allCombinations.slice(0, remaining));
-        shuffleArray(allCombinations);
-    }
-
-    return questions;
+    console.warn('levels.json : tirage épuisé', op, fam.note);
+    return q;
 }
 
-// Additions : difficulté mixte
-function generateAdditionQuestions(count) {
-    const pool = [];
-
-    // 20% facile (2-20 + 2-20)
-    for (let i = 0; i < 20; i++) {
-        const a = randInt(2, 20), b = randInt(2, 20);
-        pool.push({ a, b, answer: a + b });
+// levelPickFamily choisit une famille avec une probabilité w / Σw.
+function levelPickFamily(families) {
+    const total = families.reduce((sum, f) => sum + f.w, 0);
+    let x = randInt(0, total - 1);
+    for (const f of families) {
+        if (x < f.w) return f;
+        x -= f.w;
     }
-    // 50% moyen (10-99 + 2-50)
-    for (let i = 0; i < 50; i++) {
-        const a = randInt(10, 99), b = randInt(2, 50);
-        pool.push({ a, b, answer: a + b });
-    }
-    // 30% difficile (50-99 + 50-99)
-    for (let i = 0; i < 30; i++) {
-        const a = randInt(50, 99), b = randInt(50, 99);
-        pool.push({ a, b, answer: a + b });
-    }
+    return families[families.length - 1];
+}
 
-    shuffleArray(pool);
+function levelDraw(op, level) {
+    return levelDrawFamily(op, levelPickFamily(levelsData.operations[op][level].families));
+}
 
+// generateLevelQuestions tire une série. Une question déjà posée dans la série
+// est retirée jusqu'à LEVEL_DEDUP_TRIES fois : c'est l'absence de doublons
+// qu'offrait le mélange des 81 combinaisons des anciens générateurs.
+function generateLevelQuestions(op, level, count) {
+    const seen = new Set();
     const questions = [];
     while (questions.length < count) {
-        const remaining = count - questions.length;
-        questions.push(...pool.slice(0, remaining));
-        shuffleArray(pool);
-    }
-    return questions;
-}
-
-// Soustractions : résultat toujours positif
-function generateSubtractionQuestions(count) {
-    const pool = [];
-    // 20% facile
-    for (let i = 0; i < 20; i++) {
-        const b = randInt(2, 10);
-        const result = randInt(1, 10);
-        pool.push({ a: result + b, b, answer: result });
-    }
-    // 50% moyen
-    for (let i = 0; i < 50; i++) {
-        const a = randInt(20, 99);
-        const b = randInt(2, Math.min(a - 1, 50));
-        pool.push({ a, b, answer: a - b });
-    }
-    // 30% difficile
-    for (let i = 0; i < 30; i++) {
-        const a = randInt(50, 99);
-        const b = randInt(20, a - 1);
-        pool.push({ a, b, answer: a - b });
-    }
-    shuffleArray(pool);
-    const questions = [];
-    while (questions.length < count) {
-        const remaining = count - questions.length;
-        questions.push(...pool.slice(0, remaining));
-        shuffleArray(pool);
-    }
-    return questions;
-}
-
-// Divisions : basées sur les tables de multiplication (résultat exact)
-function generateDivisionQuestions(count) {
-    const tables = [2, 3, 4, 5, 6, 7, 8, 9, 10];
-    const allCombinations = [];
-    for (const divisor of tables) {
-        for (const quotient of tables) {
-            allCombinations.push({ a: divisor * quotient, b: divisor, answer: quotient });
+        let q = levelDraw(op, level);
+        for (let i = 0; i < LEVEL_DEDUP_TRIES && seen.has(`${q.a},${q.b}`); i++) {
+            q = levelDraw(op, level);
         }
-    }
-    shuffleArray(allCombinations);
-    const questions = [];
-    while (questions.length < count) {
-        const remaining = count - questions.length;
-        questions.push(...allCombinations.slice(0, remaining));
-        shuffleArray(allCombinations);
+        seen.add(`${q.a},${q.b}`);
+        questions.push(q);
     }
     return questions;
 }
 
 function generateQuestions(count) {
-    switch (config.operation) {
-        case 'multiplication': return generateMultiplicationQuestions(count);
-        case 'addition': return generateAdditionQuestions(count);
-        case 'subtraction': return generateSubtractionQuestions(count);
-        case 'division': return generateDivisionQuestions(count);
-        default: return generateMultiplicationQuestions(count);
+    return generateLevelQuestions(config.operation, config.level, count);
+}
+
+// loadLevels charge la table au démarrage. Le Service Worker la sert depuis son
+// cache : le solo reste jouable hors ligne.
+async function loadLevels() {
+    try {
+        const res = await fetch('levels.json');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        levelsData = await res.json();
+    } catch (err) {
+        console.error('levels.json :', err);
+        document.getElementById('home-subtitle').textContent =
+            'Impossible de charger les niveaux. Vérifie ta connexion.';
+        return;
     }
+    onLevelsLoaded();
+}
+
+const LEVEL_STORAGE_KEY = 'chronomaths-level';
+const POSEE_DIFFS = ['easy', 'medium', 'hard'];
+
+function levelIndex(id) {
+    return levelsData.levels.findIndex(l => l.id === id);
+}
+
+// levelName renvoie le nom affiché d'un niveau, '' s'il est inconnu — par
+// exemple un identifiant venu d'un serveur plus récent que le levels.json en
+// cache.
+function levelName(id) {
+    const l = levelsData && levelsData.levels.find(x => x.id === id);
+    return l ? l.name : '';
+}
+
+function levelAvailable(op, level) {
+    return Boolean(levelsData.operations[op] && levelsData.operations[op][level]);
+}
+
+// levelStartOf donne le nom du premier niveau où l'opération existe, pour les
+// cartes grisées « dès le CE1 ».
+function levelStartOf(op) {
+    const l = levelsData.levels.find(x => levelAvailable(op, x.id));
+    return l ? l.name : '';
+}
+
+// levelReached dit si le niveau choisi atteint le niveau d'entrée `min`.
+function levelReached(min) {
+    return Boolean(config.level) && levelIndex(config.level) >= levelIndex(min);
+}
+
+function readStoredLevel() {
+    try {
+        return localStorage.getItem(LEVEL_STORAGE_KEY);
+    } catch (err) {
+        return null; // navigation privée : rien n'est retenu
+    }
+}
+
+function storeLevel(id) {
+    try {
+        localStorage.setItem(LEVEL_STORAGE_KEY, id);
+    } catch (err) {
+        // navigation privée : le choix vaut pour la visite, il n'est pas retenu
+    }
+}
+
+function onLevelsLoaded() {
+    const stored = readStoredLevel();
+    // Un niveau mémorisé inconnu (ancienne version, clé modifiée) est ignoré.
+    config.level = stored && levelIndex(stored) >= 0 ? stored : null;
+    renderLevelPicker();
+    updateOperationCards();
+}
+
+function renderLevelPicker() {
+    const box = document.getElementById('level-options');
+    box.textContent = '';
+    levelsData.levels.forEach(l => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'level-btn';
+        btn.setAttribute('role', 'radio');
+        btn.dataset.level = l.id;
+        btn.textContent = l.name;
+        btn.addEventListener('click', () => selectLevel(l.id));
+        box.appendChild(btn);
+    });
+    refreshLevelPicker();
+}
+
+// refreshLevelPicker reflète config.level. Un radiogroup n'offre qu'un arrêt de
+// tabulation : la pastille choisie, ou la première s'il n'y en a aucune ; les
+// flèches déplacent ensuite le choix.
+function refreshLevelPicker() {
+    const btns = document.querySelectorAll('.level-btn');
+    btns.forEach((btn, i) => {
+        const on = btn.dataset.level === config.level;
+        btn.setAttribute('aria-checked', String(on));
+        btn.tabIndex = on || (!config.level && i === 0) ? 0 : -1;
+    });
+}
+
+function selectLevel(id) {
+    config.level = id;
+    storeLevel(id);
+    refreshLevelPicker();
+    updateOperationCards();
+}
+
+document.getElementById('level-options').addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step || !levelsData) return;
+    e.preventDefault();
+    const ids = levelsData.levels.map(l => l.id);
+    const from = ids.indexOf(config.level);
+    const next = from < 0
+        ? ids[step > 0 ? 0 : ids.length - 1]
+        : ids[(from + step + ids.length) % ids.length];
+    selectLevel(next);
+    document.querySelector(`.level-btn[data-level="${next}"]`).focus();
+});
+
+// updateOperationCards adapte les quatre cartes au niveau choisi : le libellé
+// du niveau, ou une carte grisée « dès le CE1 » si l'opération n'y existe pas
+// encore. Sans niveau choisi (première visite), toutes restent inactives.
+function updateOperationCards() {
+    document.getElementById('home-subtitle').textContent = config.level
+        ? 'Que veux-tu travailler ?'
+        : "Choisis d'abord ta classe";
+    document.querySelectorAll('.operation-card').forEach(card => {
+        const op = card.dataset.operation;
+        const desc = card.querySelector('.operation-desc');
+        const open = Boolean(config.level) && levelAvailable(op, config.level);
+        card.disabled = !open;
+        if (!config.level) desc.textContent = '';
+        else desc.textContent = open ? levelsData.operations[op][config.level].label : `dès le ${levelStartOf(op)}`;
+    });
 }
 
 // Révision par table (multiplications) — tables: array de nombres
@@ -302,8 +436,29 @@ function cleanupScreen(screenName) {
     }
 }
 
+// Écrans calculés pour un couple opération-niveau. Le niveau se change sur
+// l'accueil SANS entrée d'historique : Retour puis Avancer, ou un rechargement
+// suivi de Retour, ramenaient sur un écran calculé pour un autre couple — Sprint
+// y levait une TypeError (levelsData.operations.division.cp n'existe pas).
+const LEVEL_SCREENS = ['modes', 'poseeDifficulty', 'posee', 'tableSelect'];
+
+// needsLevel dit si l'écran cible dépend du niveau. L'écran de jonction est
+// partagé avec le Puissance 4 et la bataille navale, qui l'ignorent : seule la
+// course, reconnaissable à son retour vers les modes, en dépend.
+function needsLevel(target) {
+    return LEVEL_SCREENS.includes(target) || (target === 'multiJoin' && onlineFlow.back === 'modes');
+}
+
 window.addEventListener('popstate', (event) => {
-    const target = event.state && event.state.screen ? event.state.screen : 'home';
+    let target = event.state && event.state.screen ? event.state.screen : 'home';
+    if (needsLevel(target)) {
+        if (levelsData && config.level && levelAvailable(config.operation, config.level)) {
+            updateModesScreen();
+        } else {
+            target = 'home';
+            history.replaceState({ screen: 'home' }, '', '#home');
+        }
+    }
     cleanupScreen(getActiveScreen());
     showScreen(target, false);
 });
@@ -327,7 +482,7 @@ function updateModesScreen() {
     };
     const l = labels[op];
     document.getElementById('modes-emoji').textContent = l.emoji;
-    document.getElementById('modes-title-text').textContent = l.title;
+    document.getElementById('modes-title-text').textContent = `${l.title} · ${levelName(config.level)}`;
     document.getElementById('modes-subtitle').textContent = l.subtitle;
 
     // Posée section (hidden for division)
@@ -365,14 +520,24 @@ function updateModesScreen() {
             hard: { details: '4 chiffres', example: 'ex: 5432 − 2876' }
         }
     };
-    if (poseeDetails[op]) {
+    // Une difficulté au-dessus du niveau est grisée « dès le CE2 » ; quand les
+    // trois le sont, c'est le bouton des posées lui-même qui l'est.
+    const poseeEntry = levelsData.posee[op];
+    if (poseeDetails[op] && poseeEntry) {
         const pd = poseeDetails[op];
-        document.getElementById('posee-easy-details').textContent = pd.easy.details;
-        document.getElementById('posee-easy-example').textContent = pd.easy.example;
-        document.getElementById('posee-medium-details').textContent = pd.medium.details;
-        document.getElementById('posee-medium-example').textContent = pd.medium.example;
-        document.getElementById('posee-hard-details').textContent = pd.hard.details;
-        document.getElementById('posee-hard-example').textContent = pd.hard.example;
+        POSEE_DIFFS.forEach(d => {
+            const open = levelReached(poseeEntry[d]);
+            const btn = document.querySelector(`.difficulty-btn[data-difficulty="${d}"]`);
+            btn.disabled = !open;
+            document.getElementById(`posee-${d}-details`).textContent = pd[d].details;
+            document.getElementById(`posee-${d}-example`).textContent =
+                open ? pd[d].example : `dès le ${levelName(poseeEntry[d])}`;
+        });
+        const first = POSEE_DIFFS.map(d => poseeEntry[d])
+            .sort((x, y) => levelIndex(x) - levelIndex(y))[0];
+        const poseeOpen = levelReached(first);
+        document.getElementById('btn-posee').disabled = !poseeOpen;
+        if (!poseeOpen) document.getElementById('posee-btn-desc').textContent = `dès le ${levelName(first)}`;
     }
 
     // Bouton révision
@@ -492,8 +657,9 @@ function updateTimer() {
 
 function showQuestion() {
     const question = state.questions[state.currentQuestion];
-    elements.num1.textContent = question.a;
-    elements.num2.textContent = question.b;
+    elements.num1.textContent = formatNumber(question.a);
+    elements.num2.textContent = formatNumber(question.b);
+    markLongQuestion(elements.num1.parentElement, question.a, question.b);
     elements.currentQuestion.textContent = state.currentQuestion + 1;
 
     const progress = (state.currentQuestion / state.totalQuestions) * 100;
@@ -516,7 +682,7 @@ function checkAnswer(userAnswer) {
         elements.feedback.className = 'feedback correct';
     } else {
         state.wrong++;
-        elements.feedback.textContent = `${question.a} ${op} ${question.b} = ${question.answer}`;
+        elements.feedback.textContent = `${formatNumber(question.a)} ${op} ${formatNumber(question.b)} = ${formatNumber(question.answer)}`;
         elements.feedback.className = 'feedback wrong';
     }
 
@@ -572,7 +738,7 @@ function endGame(timeout) {
         errors.forEach(e => {
             const span = document.createElement('span');
             span.className = 'error-item';
-            span.textContent = `${e.question.a} ${op} ${e.question.b} = ${e.question.answer}`;
+            span.textContent = `${formatNumber(e.question.a)} ${op} ${formatNumber(e.question.b)} = ${formatNumber(e.question.answer)}`;
             elements.errorsList.appendChild(span);
         });
     } else {
@@ -725,8 +891,10 @@ function generatePosee() {
     } else {
         // addition
         if (diff === 'easy') {
-            poseeState.a = randInt(10, 99);
-            poseeState.b = randInt(10, 99);
+            // Somme plafonnée à 100 : au-delà, un CP ne sait pas lire le
+            // résultat. 47 + 38 reste l'exemple affiché.
+            poseeState.a = randInt(10, 90);
+            poseeState.b = randInt(10, 100 - poseeState.a);
         } else if (diff === 'medium') {
             poseeState.a = randInt(100, 999);
             poseeState.b = randInt(100, 999);
@@ -1366,7 +1534,7 @@ const session = {
 //   onLost  : appelé si le flux se ferme de façon inattendue
 //   onError : appelé si le join échoue
 // Retourne true si la session est ouverte.
-async function sessionJoin({ game, operation, name, on, onLost, onError }) {
+async function sessionJoin({ game, operation, level, name, on, onLost, onError }) {
     sessionClose();
     session.name = name;
     // Capturé après sessionClose(), qui incrémente le compteur : toute
@@ -1378,7 +1546,7 @@ async function sessionJoin({ game, operation, name, on, onLost, onError }) {
         const res = await fetch('/api/join', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ game, name, operation })
+            body: JSON.stringify({ game, name, operation, level })
         });
         if (!res.ok) {
             if (session.epoch === epoch && onError) onError();
@@ -1524,6 +1692,7 @@ const WIN_SCORE = 20;
 const multi = {
     playerName: '',
     opponentName: '',
+    opponentLevel: '',
     myScore: 0,
     opponentScore: 0
 };
@@ -1533,6 +1702,8 @@ const multiEl = {
     joinForm: document.getElementById('join-form'),
     player1Name: document.getElementById('player1-name'),
     player2Name: document.getElementById('player2-name'),
+    player1Level: document.getElementById('player1-level'),
+    player2Level: document.getElementById('player2-level'),
     player1Score: document.getElementById('player1-score'),
     player2Score: document.getElementById('player2-score'),
     player1Progress: document.getElementById('player1-progress'),
@@ -1576,6 +1747,7 @@ function joinRace(name) {
     sessionJoin({
         game: 'race',
         operation: config.operation,
+        level: config.level,
         name,
         on: {
             waiting: () => {
@@ -1585,6 +1757,7 @@ function joinRace(name) {
             },
             start: (msg) => {
                 multi.opponentName = msg.opponent;
+                multi.opponentLevel = msg.opponentLevel || '';
                 multi.myScore = 0;
                 multi.opponentScore = 0;
                 startMultiRace(msg);
@@ -1611,6 +1784,12 @@ function joinRace(name) {
 function startMultiRace(msg) {
     multiEl.player1Name.textContent = multi.playerName;
     multiEl.player2Name.textContent = multi.opponentName;
+    // Le niveau a sa propre ligne sous le prénom : la colonne des noms est de
+    // largeur fixe, donc un prénom long se tronque sans emporter le niveau.
+    // Un identifiant inconnu — levels.json en cache plus ancien que le serveur —
+    // laisse la ligne vide (levelName renvoie '').
+    multiEl.player1Level.textContent = levelName(config.level);
+    multiEl.player2Level.textContent = levelName(multi.opponentLevel);
 
     multiEl.player1Score.textContent = '0';
     multiEl.player2Score.textContent = '0';
@@ -1618,8 +1797,9 @@ function startMultiRace(msg) {
     multiEl.player2Progress.style.width = '0%';
 
     multiEl.multiOperator.textContent = getOperatorSymbol();
-    multiEl.multiNum1.textContent = msg.question.a;
-    multiEl.multiNum2.textContent = msg.question.b;
+    multiEl.multiNum1.textContent = formatNumber(msg.question.a);
+    multiEl.multiNum2.textContent = formatNumber(msg.question.b);
+    markLongQuestion(multiEl.multiNum1.parentElement, msg.question.a, msg.question.b);
 
     multiEl.multiFeedback.textContent = '';
     multiEl.multiFeedback.className = 'feedback';
@@ -1640,15 +1820,16 @@ function handleScoreUpdate(msg) {
         feedbackEl.className = 'feedback correct';
         animateRocket('player1');
     } else {
-        feedbackEl.textContent = `-3 ! La r\u00e9ponse \u00e9tait ${msg.correctAnswer}`;
+        feedbackEl.textContent = `-3 ! La r\u00e9ponse \u00e9tait ${formatNumber(msg.correctAnswer)}`;
         feedbackEl.className = 'feedback wrong';
         animateRocketBack('player1');
     }
 
     updateRaceTrack();
 
-    multiEl.multiNum1.textContent = msg.question.a;
-    multiEl.multiNum2.textContent = msg.question.b;
+    multiEl.multiNum1.textContent = formatNumber(msg.question.a);
+    multiEl.multiNum2.textContent = formatNumber(msg.question.b);
+    markLongQuestion(multiEl.multiNum1.parentElement, msg.question.a, msg.question.b);
 
     multiEl.multiAnswerInput.value = '';
     multiEl.multiAnswerInput.focus();
@@ -1723,3 +1904,5 @@ multiEl.btnPlayAgainMulti.addEventListener('click', () => {
     sessionClose();
     showScreen('modes');
 });
+
+loadLevels();

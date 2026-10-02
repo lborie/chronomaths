@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"math/rand"
 )
 
 // ============================================================
@@ -18,21 +17,32 @@ func init() {
 const winScore = 20
 const penaltyPoints = 3
 
-var validOperations = map[string]bool{
-	"multiplication": true,
-	"addition":       true,
-	"subtraction":    true,
-	"division":       true,
-}
-
 type raceGame struct{}
 
-// Variant : une file d'attente par opération.
+// Variant : une file d'attente par opération. Le niveau, lui, n'entre pas dans
+// la clé : une CP et une CM2 font la même course, chacune à son niveau.
 func (raceGame) Variant(op string) (string, error) {
-	if !validOperations[op] {
+	if _, ok := levels.Operations[op]; !ok {
 		return "", fmt.Errorf("unknown operation %q", op)
 	}
 	return op, nil
+}
+
+// Level retient le niveau de la joueuse. Absent, il devient defaultLevel : un
+// ancien bundle encore servi par le cache du Service Worker ne l'envoie pas, et
+// un refus le casserait. Inconnu, ou sans l'opération demandée, il est refusé :
+// l'interface grise déjà ces cas, seul un client modifié les envoie.
+func (raceGame) Level(op, level string) (string, error) {
+	if level == "" {
+		level = defaultLevel
+	}
+	if !levels.knownLevel(level) {
+		return "", fmt.Errorf("unknown level %q", level)
+	}
+	if !levels.available(op, level) {
+		return "", fmt.Errorf("operation %q not available at level %q", op, level)
+	}
+	return level, nil
 }
 
 // raceState est l'état par joueur.
@@ -53,9 +63,13 @@ type Question struct {
 }
 
 type StartMsg struct {
-	You      string   `json:"you"`
-	Opponent string   `json:"opponent"`
-	Question Question `json:"question"`
+	You      string `json:"you"`
+	Opponent string `json:"opponent"`
+	// OpponentLevel est l'identifiant du niveau de l'adversaire. Le client en
+	// tire le nom affiché depuis levels.json : rien de ce qu'envoie l'autre
+	// joueuse n'est affiché tel quel.
+	OpponentLevel string   `json:"opponentLevel"`
+	Question      Question `json:"question"`
 }
 
 type ScoreUpdateMsg struct {
@@ -75,15 +89,18 @@ type WinMsg struct {
 }
 
 func (raceGame) Start(r *Room) {
-	q := generateQuestion(r.Variant)
+	// Une première question PAR joueuse, à son niveau : c'est la course à
+	// handicap. Avant les niveaux, une seule question servait aux deux.
 	for _, p := range r.Players {
-		p.State = &raceState{Question: q}
+		p.State = &raceState{Question: generateQuestion(r.Variant, p.Level)}
 	}
 	for _, p := range r.Players {
+		opp := r.Opponent(p)
 		sendEvent(p, "start", StartMsg{
-			You:      p.Name,
-			Opponent: r.Opponent(p).Name,
-			Question: q,
+			You:           p.Name,
+			Opponent:      opp.Name,
+			OpponentLevel: opp.Level,
+			Question:      p.State.(*raceState).Question,
 		})
 	}
 }
@@ -113,7 +130,7 @@ func (raceGame) Action(r *Room, p *Player, raw json.RawMessage) {
 		}
 	}
 
-	next := generateQuestion(r.Variant)
+	next := nextQuestion(r.Variant, p.Level, me.Question)
 	me.Question = next
 
 	sendEvent(p, "scoreUpdate", ScoreUpdateMsg{
@@ -132,71 +149,20 @@ func (raceGame) Action(r *Room, p *Player, raw json.RawMessage) {
 }
 
 // ============================================================
-// GÉNÉRATION DES QUESTIONS
+// GÉNÉRATION DES QUESTIONS — via la table des niveaux (levels.go)
 // ============================================================
 
-func generateQuestion(operation string) Question {
-	switch operation {
-	case "addition":
-		return generateAdditionQuestion()
-	case "subtraction":
-		return generateSubtractionQuestion()
-	case "division":
-		return generateDivisionQuestion()
-	default:
-		return generateMultiplicationQuestion()
+// generateQuestion tire une question de l'opération au niveau de la joueuse.
+func generateQuestion(op, level string) Question {
+	return levels.draw(globalRandSource{}, op, level)
+}
+
+// nextQuestion évite de reposer la question qu'on vient de voir, tant que le
+// niveau offre autre chose.
+func nextQuestion(op, level string, prev Question) Question {
+	q := generateQuestion(op, level)
+	for i := 0; i < 20 && q == prev; i++ {
+		q = generateQuestion(op, level)
 	}
-}
-
-func generateMultiplicationQuestion() Question {
-	tables := []int{2, 3, 4, 5, 6, 7, 8, 9, 10}
-	a := tables[rand.Intn(len(tables))]
-	b := tables[rand.Intn(len(tables))]
-	return Question{A: a, B: b, Answer: a * b}
-}
-
-func generateAdditionQuestion() Question {
-	r := rand.Intn(100)
-	var a, b int
-	switch {
-	case r < 20:
-		a = rand.Intn(19) + 2
-		b = rand.Intn(19) + 2
-	case r < 70:
-		a = rand.Intn(90) + 10
-		b = rand.Intn(49) + 2
-	default:
-		a = rand.Intn(50) + 50
-		b = rand.Intn(50) + 50
-	}
-	return Question{A: a, B: b, Answer: a + b}
-}
-
-func generateSubtractionQuestion() Question {
-	r := rand.Intn(100)
-	var a, b int
-	switch {
-	case r < 20:
-		b = rand.Intn(9) + 2
-		result := rand.Intn(10) + 1
-		a = result + b
-	case r < 70:
-		a = rand.Intn(80) + 20
-		maxB := a - 1
-		if maxB > 50 {
-			maxB = 50
-		}
-		b = rand.Intn(maxB-1) + 2
-	default:
-		a = rand.Intn(50) + 50
-		b = rand.Intn(a-20) + 20
-	}
-	return Question{A: a, B: b, Answer: a - b}
-}
-
-func generateDivisionQuestion() Question {
-	tables := []int{2, 3, 4, 5, 6, 7, 8, 9, 10}
-	divisor := tables[rand.Intn(len(tables))]
-	quotient := tables[rand.Intn(len(tables))]
-	return Question{A: divisor * quotient, B: divisor, Answer: quotient}
+	return q
 }

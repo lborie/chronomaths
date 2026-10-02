@@ -311,6 +311,93 @@ body::after {
 }
 
 /* ============================================================
+   SÉLECTEUR DE NIVEAU
+   Classe dédiée .level-btn : ne jamais réutiliser .operation-card, branchée
+   globalement sur config.operation.
+   ============================================================ */
+.level-picker {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.25rem;
+}
+
+.level-picker-label {
+    font-weight: 600;
+    color: var(--text-light);
+}
+
+.level-options {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem;
+}
+
+.level-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.4rem 0.7rem;
+    border: 2px solid var(--primary);
+    border-radius: 0.75rem;
+    background: white;
+    color: var(--text);
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.level-btn[aria-checked="true"] {
+    background: var(--primary);
+    color: white;
+}
+
+.level-btn:focus-visible {
+    outline: 3px solid var(--primary-dark);
+    outline-offset: 2px;
+}
+
+/* Opération, difficulté ou posée pas encore au programme du niveau choisi.
+   Le bouton entier passe en niveaux de gris, mais seuls son symbole et son
+   titre s'atténuent : la ligne « dès le CE1 » reste en couleur pleine, parce
+   qu'elle EST l'information. Atténuer tout le bouton la rendait illisible
+   (#bdbdbd sur blanc, contraste d'environ 1,9:1).
+   ⚠️ L'atténuation porte sur les ENFANTS, jamais sur le bouton par la propriété
+   opacity : les cartes entrent avec l'animation screenPop en fill-mode both,
+   dont le 100 % maintient opacity: 1 sur la carte — et une valeur d'animation
+   l'emporte sur toute déclaration. Mesuré : la propriété restait à 1. */
+.operation-card:disabled,
+.mode-btn:disabled,
+.multi-btn:disabled {
+    filter: grayscale(1);
+    cursor: default;
+}
+
+.operation-card:disabled .operation-symbol,
+.operation-card:disabled .operation-name,
+.mode-btn:disabled .mode-icon,
+.mode-btn:disabled .mode-title,
+.mode-btn:disabled .mode-details,
+.multi-btn:disabled .multi-icon,
+.multi-btn:disabled .multi-title,
+.multi-btn:disabled .multi-arrow {
+    opacity: 0.35;
+}
+
+.operation-card:disabled .operation-desc,
+.mode-btn:disabled .mode-questions,
+.multi-btn:disabled .multi-details {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.operation-card:disabled:active {
+    transform: none;
+}
+
+/* ============================================================
    ÉCRAN DE JEU
    ============================================================ */
 #screen-game {
@@ -411,6 +498,22 @@ body::after {
 .operator {
     font-size: 2.5rem;
     color: var(--accent-dark);
+}
+
+/* Questions longues (CE2 et au-delà). La classe est posée par markLongQuestion
+   (app.js) ; spécificité (0,2,0), elle l'emporte sur les tailles des media
+   queries. Mesuré : à 375 px, toute question tient alors sur une ligne sauf les
+   millions du CM2 (deux lignes) ; à 320 px, deux lignes au plus. Tenir sur une
+   seule ligne à 320 px exigerait des chiffres vers 1,3 rem, trop petits pour une
+   enfant : on accepte la seconde ligne. Les nombres, eux, ne se coupent jamais —
+   formatNumber sépare les milliers par une espace fine INSÉCABLE (U+202F). */
+.question-long .number {
+    font-size: 1.8rem;
+}
+
+.question-long .operator,
+.question-long .equals {
+    font-size: 1.5rem;
 }
 
 .equals {
@@ -964,14 +1067,34 @@ body::after {
     margin-bottom: 0;
 }
 
+/* Colonne de nom à largeur FIXE : la piste (.lane-bar, flex: 1) prenait
+   jusque-là ce que le nom lui laissait, et la largeur d'une progression est un
+   pourcentage de sa piste. Mesuré à 320 px : « Marie-Charlotte · CM2 » face à
+   « Léa · CP » donnait des pistes de 60 et 134 px — à score égal, les deux
+   fusées n'étaient pas au même endroit. Le niveau a sa propre ligne, pour qu'un
+   prénom long se tronque sans l'emporter. 110 px laissent entier un prénom de
+   15 caractères (maxlength du formulaire), mesuré entre 98 et 100 px en 0.8rem :
+   100 px tombaient pile, sans marge. */
 .lane-name {
+    flex: 0 0 110px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
     color: white;
-    font-size: 0.8rem;
     font-weight: 600;
-    min-width: 65px;
+}
+
+.lane-player {
+    font-size: 0.8rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.lane-level {
+    font-size: 0.65rem;
+    opacity: 0.75;
 }
 
 .lane-bar {
@@ -1599,6 +1722,44 @@ body::after {
 }
 
 @media (max-width: 400px) {
+    /* Les cinq pastilles de niveau demandent 310 px à padding normal, pour
+       288 disponibles à 320 px (mesuré) : elles passaient sur deux lignes.
+       0.45rem les ramène sur une seule ; min-width garde les 44 px tactiles. */
+    .level-btn {
+        padding: 0.4rem 0.45rem;
+    }
+
+    /* La boîte de la question ne faisait que 172 px de large à 320 px : les
+       marges de l'écran de jeu et de la carte en prenaient 148. Même « 47 + 8 =
+       ? » passait sur deux lignes, avant même les niveaux. Rendues ici, elles
+       donnent 236 px. */
+    #screen-game {
+        padding: 1rem;
+    }
+
+    .question-card {
+        padding: 1rem 0.5rem;
+    }
+
+    .question {
+        gap: 0.4rem;
+    }
+
+    /* Même raison pour la course, qui a sa propre carte : 196 px de boîte à
+       320 px, trois lignes pour les millions du CM2 ; 236 px une fois les
+       marges rendues, comme le solo. */
+    .race-container {
+        padding: 1rem;
+    }
+
+    .race-question-card {
+        padding: 1rem 0.5rem;
+    }
+
+    .race-question {
+        gap: 0.4rem;
+    }
+
     .operation-choice {
         grid-template-columns: 1fr;
     }
@@ -1683,9 +1844,14 @@ body::after {
         font-size: 0.75rem;
     }
 
-    /* Race track responsive */
+    /* Race track responsive. La colonne suit l'écran : 90 px à 375 px, où un
+       prénom de 15 caractères (88 px en 0.7rem) tient entier ; 77 px à 320 px,
+       où la piste a la priorité et le prénom long se tronque. */
     .lane-name {
-        min-width: 50px;
+        flex-basis: clamp(60px, 24vw, 90px);
+    }
+
+    .lane-player {
         font-size: 0.7rem;
     }
 
@@ -1766,37 +1932,37 @@ body::after {
    HOVER - only for devices with a pointer (not touch)
    ============================================================ */
 @media (hover: hover) and (pointer: fine) {
-    .mode-btn:hover {
+    .mode-btn:not(:disabled):hover {
         border-color: var(--primary);
         transform: translateX(5px) scale(1.02);
         box-shadow: 0 8px 25px rgba(255, 107, 107, 0.25);
     }
 
-    .multi-btn:hover {
+    .multi-btn:not(:disabled):hover {
         border-color: var(--accent-dark);
         transform: translateX(5px) scale(1.02);
         box-shadow: 0 8px 25px rgba(254, 202, 87, 0.35);
     }
 
-    .op-multiply:hover {
+    .op-multiply:not(:disabled):hover {
         transform: scale(1.03);
         box-shadow: 0 12px 30px rgba(255, 107, 107, 0.3);
         border-color: var(--primary-dark);
     }
 
-    .op-add:hover {
+    .op-add:not(:disabled):hover {
         transform: scale(1.03);
         box-shadow: 0 12px 30px rgba(46, 213, 115, 0.3);
         border-color: #1abc9c;
     }
 
-    .op-subtract:hover {
+    .op-subtract:not(:disabled):hover {
         transform: scale(1.03);
         box-shadow: 0 12px 30px rgba(72, 219, 251, 0.3);
         border-color: var(--secondary-dark);
     }
 
-    .op-divide:hover {
+    .op-divide:not(:disabled):hover {
         transform: scale(1.03);
         box-shadow: 0 12px 30px rgba(165, 94, 234, 0.3);
         border-color: #8e44ad;

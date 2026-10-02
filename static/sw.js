@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chronomaths-v18';
+const CACHE_NAME = 'chronomaths-v23';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -8,6 +8,7 @@ const STATIC_ASSETS = [
   '/app.js',
   '/games.js',
   '/battleship.js',
+  '/levels.json',
   '/icon.svg',
   '/manifest.json'
 ];
