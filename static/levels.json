@@ -1,0 +1,187 @@
+{
+  "levels": [
+    {"id": "cp", "name": "CP"},
+    {"id": "ce1", "name": "CE1"},
+    {"id": "ce2", "name": "CE2"},
+    {"id": "cm1", "name": "CM1"},
+    {"id": "cm2", "name": "CM2"}
+  ],
+  "operations": {
+    "addition": {
+      "cp": {
+        "label": "Jusqu'à 100",
+        "families": [
+          {"note": "tables d'addition", "w": 4, "a": {"min": 1, "max": 10}, "b": {"min": 1, "max": 10}},
+          {"note": "ajouter 10 ou des dizaines entières (37 + 10, 46 + 30)", "w": 2, "a": {"min": 1, "max": 89}, "b": {"min": 10, "max": 80, "step": 10}, "rmax": 100},
+          {"note": "ajouter 1, 2 ou un nombre inférieur à 9 (47 + 8)", "w": 2, "a": {"min": 11, "max": 89}, "b": {"min": 1, "max": 8}, "rmax": 100},
+          {"note": "ajouter 9 (37 + 9)", "w": 1, "a": {"min": 10, "max": 90}, "b": [9], "rmax": 100},
+          {"note": "ajouter deux nombres inférieurs à 100 (47 + 28)", "w": 2, "a": {"min": 10, "max": 89}, "b": {"min": 10, "max": 89}, "rmax": 100},
+          {"note": "ajouter deux dizaines entières, dont les doubles (40 + 40)", "w": 1, "a": {"min": 10, "max": 50, "step": 10}, "b": {"min": 10, "max": 50, "step": 10}}
+        ]
+      },
+      "ce1": {
+        "label": "Jusqu'à 1 000",
+        "families": [
+          {"note": "tables d'addition", "w": 2, "a": {"min": 2, "max": 10}, "b": {"min": 2, "max": 10}},
+          {"note": "ajouter des dizaines entières (234 + 60, 746 + 80)", "w": 2, "a": {"min": 100, "max": 989}, "b": {"min": 10, "max": 90, "step": 10}, "rmax": 1000},
+          {"note": "ajouter des centaines entières (354 + 500)", "w": 2, "a": {"min": 100, "max": 899}, "b": {"min": 100, "max": 800, "step": 100}, "rmax": 1000},
+          {"note": "ajouter 9, 19 ou 29", "w": 2, "a": {"min": 20, "max": 960}, "b": [9, 19, 29], "rmax": 1000},
+          {"note": "ajouter deux nombres inférieurs à 100", "w": 2, "a": {"min": 10, "max": 99}, "b": {"min": 10, "max": 99}},
+          {"note": "ajouter un nombre inférieur à 9 (347 + 8)", "w": 1, "a": {"min": 100, "max": 989}, "b": {"min": 2, "max": 8}, "rmax": 1000}
+        ]
+      },
+      "ce2": {
+        "label": "Jusqu'à 10 000",
+        "families": [
+          {"note": "tables d'addition", "w": 1, "a": {"min": 2, "max": 10}, "b": {"min": 2, "max": 10}},
+          {"note": "ajouter 8, 9, 18, 19, 28, 29, 38 ou 39", "w": 3, "a": {"min": 100, "max": 9950}, "b": [8, 9, 18, 19, 28, 29, 38, 39], "rmax": 10000},
+          {"note": "ajouter des centaines entières", "w": 2, "a": {"min": 1000, "max": 9000}, "b": {"min": 100, "max": 900, "step": 100}, "rmax": 10000},
+          {"note": "ajouter des milliers entiers", "w": 1, "a": {"min": 1000, "max": 8999}, "b": {"min": 1000, "max": 8000, "step": 1000}, "rmax": 10000},
+          {"note": "ajouter deux nombres inférieurs à 100", "w": 2, "a": {"min": 10, "max": 99}, "b": {"min": 10, "max": 99}}
+        ]
+      },
+      "cm1": {
+        "label": "Jusqu'à 999 999",
+        "families": [
+          {"note": "ajouter 8, 9, 18, 19, 28, 29, 38 ou 39", "w": 3, "a": {"min": 1000, "max": 99999}, "b": [8, 9, 18, 19, 28, 29, 38, 39]},
+          {"note": "ajouter des centaines ou des milliers entiers", "w": 2, "a": {"min": 10000, "max": 990000}, "b": [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000], "carry": false},
+          {"note": "ajouter un nombre à deux chiffres", "w": 2, "a": {"min": 100, "max": 999}, "b": {"min": 10, "max": 99}},
+          {"note": "tables d'addition", "w": 1, "a": {"min": 2, "max": 10}, "b": {"min": 2, "max": 10}}
+        ]
+      },
+      "cm2": {
+        "label": "Jusqu'aux millions",
+        "families": [
+          {"note": "ajouter 8, 9, 18, 19, …, 98 ou 99", "w": 3, "a": {"min": 1000, "max": 999000}, "b": [8, 9, 18, 19, 28, 29, 38, 39, 48, 49, 58, 59, 68, 69, 78, 79, 88, 89, 98, 99]},
+          {"note": "ajouter des dizaines de milliers entières", "w": 2, "a": {"min": 100000, "max": 899999}, "b": {"min": 10000, "max": 90000, "step": 10000}},
+          {"note": "ajouter des centaines de milliers ou des millions entiers (3 452 000 + 300 000)", "w": 2, "a": {"min": 1000000, "max": 8999000, "step": 1000}, "b": [100000, 200000, 300000, 400000, 500000, 600000, 700000, 800000, 900000, 1000000, 2000000, 3000000, 4000000, 5000000], "rmax": 9999999},
+          {"note": "tables d'addition", "w": 1, "a": {"min": 2, "max": 10}, "b": {"min": 2, "max": 10}}
+        ]
+      }
+    },
+    "subtraction": {
+      "cp": {
+        "label": "Jusqu'à 100",
+        "families": [
+          {"note": "tables d'addition à l'envers (13 − 7)", "w": 3, "a": {"min": 2, "max": 20}, "b": {"min": 1, "max": 10}, "rmin": 1, "rmax": 10},
+          {"note": "soustraire 10 ou des dizaines entières (37 − 10, 76 − 30)", "w": 2, "a": {"min": 11, "max": 100}, "b": {"min": 10, "max": 90, "step": 10}, "rmin": 1},
+          {"note": "dizaine entière moins un nombre inférieur à 10 (50 − 6)", "w": 2, "a": {"min": 10, "max": 100, "step": 10}, "b": {"min": 1, "max": 9}},
+          {"note": "soustraire 1 ou 2", "w": 1, "a": {"min": 3, "max": 100}, "b": [1, 2]}
+        ]
+      },
+      "ce1": {
+        "label": "Jusqu'à 1 000",
+        "families": [
+          {"note": "tables d'addition à l'envers", "w": 1, "a": {"min": 2, "max": 20}, "b": {"min": 1, "max": 10}, "rmin": 1, "rmax": 10},
+          {"note": "soustraire un nombre inférieur à 9 (523 − 7)", "w": 2, "a": {"min": 100, "max": 999}, "b": {"min": 2, "max": 8}},
+          {"note": "soustraire 9", "w": 2, "a": {"min": 20, "max": 999}, "b": [9]},
+          {"note": "soustraire des dizaines entières, sans retenue (541 − 20)", "w": 2, "a": {"min": 100, "max": 999}, "b": {"min": 10, "max": 90, "step": 10}, "carry": false},
+          {"note": "soustraire des centaines entières, sans retenue (765 − 200)", "w": 2, "a": {"min": 200, "max": 999}, "b": {"min": 100, "max": 800, "step": 100}, "rmin": 1, "carry": false}
+        ]
+      },
+      "ce2": {
+        "label": "Jusqu'à 10 000",
+        "families": [
+          {"note": "soustraire 9, 19, 29 ou 39", "w": 3, "a": {"min": 100, "max": 9999}, "b": [9, 19, 29, 39]},
+          {"note": "soustraire des centaines entières, sans retenue", "w": 2, "a": {"min": 1000, "max": 9999}, "b": {"min": 100, "max": 900, "step": 100}, "carry": false},
+          {"note": "soustraire des milliers entiers, sans retenue", "w": 1, "a": {"min": 2000, "max": 9999}, "b": {"min": 1000, "max": 8000, "step": 1000}, "rmin": 1, "carry": false},
+          {"note": "soustraire un nombre inférieur à 9", "w": 1, "a": {"min": 1000, "max": 9999}, "b": {"min": 2, "max": 8}}
+        ]
+      },
+      "cm1": {
+        "label": "Jusqu'à 999 999",
+        "families": [
+          {"note": "soustraire 8, 9, 18, 19, 28, 29, 38 ou 39", "w": 3, "a": {"min": 1000, "max": 99999}, "b": [8, 9, 18, 19, 28, 29, 38, 39]},
+          {"note": "soustraire des milliers entiers, sans retenue", "w": 2, "a": {"min": 10000, "max": 999999}, "b": {"min": 1000, "max": 9000, "step": 1000}, "carry": false}
+        ]
+      },
+      "cm2": {
+        "label": "Jusqu'aux millions",
+        "families": [
+          {"note": "soustraire 8, 9, 18, 19, …, 98 ou 99", "w": 3, "a": {"min": 1000, "max": 999999}, "b": [8, 9, 18, 19, 28, 29, 38, 39, 48, 49, 58, 59, 68, 69, 78, 79, 88, 89, 98, 99]},
+          {"note": "soustraire des dizaines de milliers entières, sans retenue", "w": 2, "a": {"min": 100000, "max": 999999}, "b": {"min": 10000, "max": 90000, "step": 10000}, "carry": false},
+          {"note": "soustraire des centaines de milliers entières, sans retenue (4 750 000 − 300 000)", "w": 2, "a": {"min": 1000000, "max": 9999000, "step": 1000}, "b": [100000, 200000, 300000, 400000, 500000, 600000, 700000, 800000, 900000], "carry": false}
+        ]
+      }
+    },
+    "multiplication": {
+      "ce1": {
+        "label": "Tables, × 10",
+        "families": [
+          {"note": "tables de multiplication", "w": 5, "a": {"min": 2, "max": 10}, "b": {"min": 2, "max": 10}},
+          {"note": "multiplier par 10 un nombre inférieur à 100 (72 × 10)", "w": 2, "a": {"min": 2, "max": 99}, "b": [10], "swap": true},
+          {"note": "doubles usuels", "w": 2, "a": [2], "b": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 25, 30, 35, 40, 45, 50, 100, 150, 200, 250, 300, 500], "swap": true},
+          {"note": "multiples de 25", "w": 1, "a": {"min": 1, "max": 4}, "b": [25], "swap": true},
+          {"note": "un nombre de 11 à 19 par un nombre inférieur à 10 (13 × 7)", "w": 1, "a": {"min": 11, "max": 19}, "b": {"min": 2, "max": 9}, "swap": true}
+        ]
+      },
+      "ce2": {
+        "label": "Tables, × 4, × 8",
+        "families": [
+          {"note": "tables de multiplication", "w": 5, "a": {"min": 2, "max": 10}, "b": {"min": 2, "max": 10}},
+          {"note": "multiplier par 10 (724 × 10)", "w": 1, "a": {"min": 2, "max": 999}, "b": [10], "swap": true},
+          {"note": "multiplier par 100 (47 × 100)", "w": 1, "a": {"min": 2, "max": 100}, "b": [100], "swap": true},
+          {"note": "multiplier par 4 ou par 8 (4 × 37, 8 × 27)", "w": 2, "a": {"min": 11, "max": 99}, "b": [4, 8], "swap": true},
+          {"note": "un nombre inférieur à 10 par des dizaines entières (9 × 40)", "w": 2, "a": {"min": 2, "max": 9}, "b": {"min": 20, "max": 90, "step": 10}, "swap": true},
+          {"note": "un nombre de 11 à 99 par un nombre inférieur à 10 (23 × 7)", "w": 2, "a": {"min": 11, "max": 99}, "b": {"min": 2, "max": 9}, "swap": true},
+          {"note": "doubles usuels", "w": 1, "a": [2], "b": [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25, 30, 35, 40, 45, 50, 60, 75, 100, 150, 200, 250, 300, 400, 500, 600], "swap": true},
+          {"note": "multiples de 25", "w": 1, "a": {"min": 1, "max": 4}, "b": [25], "swap": true}
+        ]
+      },
+      "cm1": {
+        "label": "Tables, × 5, × 1 000",
+        "families": [
+          {"note": "tables de multiplication", "w": 3, "a": {"min": 2, "max": 10}, "b": {"min": 2, "max": 10}},
+          {"note": "multiplier par 10, 100 ou 1 000", "w": 2, "a": {"min": 2, "max": 999}, "b": [10, 100, 1000], "swap": true},
+          {"note": "un nombre inférieur à 10 par des dizaines ou des centaines entières (7 × 300)", "w": 2, "a": {"min": 2, "max": 9}, "b": [20, 30, 40, 50, 60, 70, 80, 90, 200, 300, 400, 500, 600, 700, 800, 900], "swap": true},
+          {"note": "multiplier par 4, par 5 ou par 8", "w": 2, "a": {"min": 11, "max": 99}, "b": [4, 5, 8], "swap": true},
+          {"note": "distributivité : un nombre de 11 à 99 par un nombre inférieur à 10", "w": 1, "a": {"min": 11, "max": 99}, "b": {"min": 2, "max": 9}, "swap": true}
+        ]
+      },
+      "cm2": {
+        "label": "Grands produits",
+        "families": [
+          {"note": "tables de multiplication", "w": 2, "a": {"min": 2, "max": 10}, "b": {"min": 2, "max": 10}},
+          {"note": "dizaines, centaines ou milliers entiers entre eux (30 × 400)", "w": 3, "a": [20, 30, 40, 50, 60, 70, 80, 90, 200, 300, 400, 500, 600, 700, 800, 900, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000], "b": [20, 30, 40, 50, 60, 70, 80, 90, 200, 300, 400, 500, 600, 700, 800, 900, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000], "swap": true},
+          {"note": "multiplier par 5 ou par 50", "w": 2, "a": {"min": 11, "max": 99}, "b": [5, 50], "swap": true},
+          {"note": "distributivité : un nombre de 11 à 99 par un nombre inférieur à 10", "w": 1, "a": {"min": 11, "max": 99}, "b": {"min": 2, "max": 9}, "swap": true},
+          {"note": "distributivité : × 11, × 12, × 99 (23 × 11 = 230 + 23)", "w": 1, "a": {"min": 11, "max": 99}, "b": [11, 12, 99], "swap": true}
+        ]
+      }
+    },
+    "division": {
+      "ce2": {
+        "label": "Tables à l'envers",
+        "families": [
+          {"note": "tables de multiplication à l'envers (42 ÷ 7)", "w": 4, "q": {"min": 2, "max": 10}, "b": {"min": 2, "max": 10}},
+          {"note": "moitiés usuelles", "w": 2, "q": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25, 30, 35, 40, 45, 50, 60, 75, 100, 150, 200, 250, 300, 400, 500, 600], "b": [2]},
+          {"note": "quotient de 11 à 19 (91 ÷ 7 = 13)", "w": 1, "q": {"min": 11, "max": 19}, "b": {"min": 2, "max": 9}}
+        ]
+      },
+      "cm1": {
+        "label": "Tables, ÷ 10",
+        "families": [
+          {"note": "tables de multiplication à l'envers", "w": 3, "q": {"min": 2, "max": 10}, "b": {"min": 2, "max": 10}},
+          {"note": "diviser par 10 (7 240 ÷ 10)", "w": 2, "q": {"min": 2, "max": 999}, "b": [10]},
+          {"note": "dizaines ou centaines entières à l'envers (360 ÷ 9, 2 400 ÷ 6)", "w": 2, "q": [20, 30, 40, 50, 60, 70, 80, 90, 200, 300, 400, 500, 600, 700, 800, 900], "b": {"min": 2, "max": 9}},
+          {"note": "moitiés usuelles", "w": 1, "q": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25, 30, 35, 40, 45, 50, 60, 75, 100, 150, 200, 250, 300, 400, 500, 600], "b": [2]},
+          {"note": "diviser par un nombre entier de dizaines (360 ÷ 40)", "w": 1, "q": {"min": 2, "max": 9}, "b": {"min": 20, "max": 90, "step": 10}}
+        ]
+      },
+      "cm2": {
+        "label": "÷ 4, ÷ 8, ÷ 1 000",
+        "families": [
+          {"note": "tables de multiplication à l'envers", "w": 2, "q": {"min": 2, "max": 10}, "b": {"min": 2, "max": 10}},
+          {"note": "diviser par 4 ou par 8 (148 ÷ 4)", "w": 3, "q": {"min": 11, "max": 99}, "b": [4, 8]},
+          {"note": "diviser par 10, 100 ou 1 000", "w": 2, "q": {"min": 2, "max": 999}, "b": [10, 100, 1000]},
+          {"note": "produits de dizaines ou de centaines à l'envers (2 400 ÷ 60)", "w": 1, "q": [2, 3, 4, 5, 6, 7, 8, 9, 20, 30, 40, 50, 60, 70, 80, 90, 200, 300, 400, 500, 600, 700, 800, 900], "b": [20, 30, 40, 50, 60, 70, 80, 90, 200, 300, 400, 500, 600, 700, 800, 900]}
+        ]
+      }
+    }
+  },
+  "posee": {
+    "addition": {"easy": "cp", "medium": "ce1", "hard": "ce2"},
+    "subtraction": {"easy": "ce1", "medium": "ce1", "hard": "ce2"},
+    "multiplication": {"easy": "ce2", "medium": "ce2", "hard": "cm1"}
+  }
+}
