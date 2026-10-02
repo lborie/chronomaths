@@ -1072,9 +1072,11 @@ body::after {
    pourcentage de sa piste. Mesuré à 320 px : « Marie-Charlotte · CM2 » face à
    « Léa · CP » donnait des pistes de 60 et 134 px — à score égal, les deux
    fusées n'étaient pas au même endroit. Le niveau a sa propre ligne, pour qu'un
-   prénom long se tronque sans l'emporter. */
+   prénom long se tronque sans l'emporter. 110 px laissent entier un prénom de
+   15 caractères (maxlength du formulaire), mesuré entre 98 et 100 px en 0.8rem :
+   100 px tombaient pile, sans marge. */
 .lane-name {
-    flex: 0 0 72px;
+    flex: 0 0 110px;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -1842,9 +1844,11 @@ body::after {
         font-size: 0.75rem;
     }
 
-    /* Race track responsive */
+    /* Race track responsive. La colonne suit l'écran : 90 px à 375 px, où un
+       prénom de 15 caractères (88 px en 0.7rem) tient entier ; 77 px à 320 px,
+       où la piste a la priorité et le prénom long se tronque. */
     .lane-name {
-        flex-basis: 60px;
+        flex-basis: clamp(60px, 24vw, 90px);
     }
 
     .lane-player {
