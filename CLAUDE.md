@@ -2,7 +2,7 @@
 
 ## Projet
 
-**Chronomaths** — Application web ludique pour apprendre les 4 opérations : additions, soustractions, multiplications et divisions (CM1).
+**Chronomaths** — Application web ludique pour apprendre les 4 opérations : additions, soustractions, multiplications et divisions (du CP au CM2).
 Sessions chronométrées de calcul mental avec feedback visuel immédiat.
 
 ## Stack technique
@@ -18,7 +18,10 @@ chronomaths/
 ├── main.go           # Serveur HTTP : embed, routes, main()
 ├── session.go        # Session générique 2 joueurs : matchmaking, SSE, déconnexion
 ├── session_test.go   # Tests de la session générique
-├── race.go           # Course de fusées : génération des questions + jeu
+├── race.go           # Course de fusées : jeu à handicap
+├── race_test.go      # Tests de la course à handicap
+├── levels.go         # Niveaux : chargement, validation et tirage de static/levels.json
+├── levels_test.go    # Tests de la table des niveaux
 ├── connect4.go       # Puissance 4 : logique pure + jeu en ligne
 ├── connect4_test.go  # Tests de la logique de plateau et du jeu en ligne
 ├── battleship.go     # Bataille navale : logique pure + jeu en ligne
@@ -34,6 +37,7 @@ chronomaths/
     ├── games.js      # Section Jeux : logique pure + rendu du Puissance 4
     ├── battleship.js # Bataille navale en ligne : rendu par snapshot
     ├── battleship.css# Styles des grilles de la bataille navale
+    ├── levels.json   # Niveaux du CP au CM2 : familles de calculs par opération
     ├── manifest.json # Web App Manifest (PWA)
     ├── sw.js         # Service Worker (cache offline)
     └── icon.svg      # Icône PWA
@@ -73,9 +77,24 @@ Accueil ──┬─ (+, −, × ou ÷) → Modes (Sprint/Course/Marathon/Posée
 ### Opération configurable
 
 - `config.operation` (`'multiplication'` | `'addition'` | `'subtraction'` | `'division'`) stocke le choix utilisateur
-- `generateQuestions(count)` dispatche vers la bonne fonction de génération
-- `updateModesScreen()` adapte les libellés dynamiquement selon l'opération
-- Le serveur Go reçoit l'opération via `POST /api/join` et génère les questions en conséquence
+- `generateQuestions(count)` tire la série dans `static/levels.json`, pour l'opération et le niveau choisis (voir « Niveaux scolaires »)
+- `updateModesScreen()` adapte les libellés dynamiquement selon l'opération et le niveau
+- Le serveur Go reçoit l'opération et le niveau via `POST /api/join` et tire les questions de la course dans la même table
+
+### Niveaux scolaires
+
+- `static/levels.json` est la **seule source** des plages de nombres : lu par `levels.go` (course) et par `app.js` (solo). Ne jamais réintroduire une plage codée en dur dans un générateur.
+- Les deux interpréteurs (`drawFamily` dans `levels.go`, `levelDrawFamily` dans `app.js`) doivent garder une **sémantique identique**, celle du §5.3 du spec `docs/superpowers/specs/2026-10-02-niveaux-cp-cm2-design.md`. Toute évolution du format se porte des deux côtés.
+- Un intervalle `{min, max, step}` n'est **jamais** déplié en liste : certaines familles couvrent près d'un million de valeurs.
+- `carry: false` refuse tout tirage avec retenue. Le programme ne nomme les soustractions de nombres ronds que **sans retenue** (« 541 − 20 ; 765 − 200 »), la retenue n'étant citée que pour l'addition (« 746 + 80 ») : c'est la raison du drapeau.
+- `swap` n'est permis qu'en `+` et `×` : en `−` comme en `÷`, l'enfant verrait `7 − 523` pendant qu'on attend la réponse de `523 − 7`.
+- ⚠️ Le serveur se rabat sur **`ce2`** quand une jonction arrive sans `level` : le Service Worker sert en cache-first, un ancien bundle encore en cache n'envoie pas ce champ, et un refus le casserait. Le chargement vérifie que ce niveau existe et porte les quatre opérations — ne pas le renommer sans changer `defaultLevel`.
+- Le serveur **refuse de démarrer** sur un `levels.json` invalide, y compris pour la partie `posee`, que seul le front lit. Les champs inconnus sont refusés : une faute de frappe comme `rmaxx` serait sinon ignorée en silence.
+- La course est **à handicap** : la file reste `race:<opération>`, le niveau voyage avec la joueuse (`Player.Level`, via l'interface optionnelle `LevelGame`), et `Start` tire une première question **par joueuse**. Le message de départ porte l'**identifiant** du niveau adverse ; le nom affiché vient de `levels.json`, et un identifiant inconnu (fichier en cache plus ancien que le serveur) laisse le prénom seul.
+- Les pastilles du sélecteur utilisent la classe `.level-btn`, jamais `.operation-card`. Le niveau choisi est retenu dans `localStorage` (`chronomaths-level`), lu et écrit dans un `try/catch` ; un niveau retenu inconnu est ignoré.
+- ⚠️ Les éléments désactivés (cartes, difficultés et bouton des posées) sont atténués par `filter: … opacity()`, **jamais par la propriété `opacity`** : les cartes entrent avec `screenPop` en `fill-mode: both`, dont le 100 % maintient `opacity: 1`, et une valeur d'animation l'emporte sur toute déclaration. Mesuré : la propriété restait à 1 sur une carte désactivée.
+- Les nombres affichés passent par `formatNumber` (`toLocaleString('fr-FR')`, espace fine **insécable** U+202F : un nombre ne se coupe jamais). `markLongQuestion` passe en 1,8 rem les questions dont les opérandes dépassent 7 caractères à eux deux. Mesuré : à 375 px, toute question tient sur une ligne sauf les millions du CM2 ; à 320 px, deux lignes au plus, le calcul entier sur la première et la case « ? » dessous. Une seule ligne à 320 px exigerait des chiffres vers 1,3 rem, trop petits pour une enfant.
+- Sous 400 px, les marges de l'écran de jeu, de la carte de question et de la carte de course sont réduites : la boîte de la question ne faisait que 172 px (196 px en course) à 320 px, et même « 47 + 8 = ? » y passait sur deux lignes avant les niveaux.
 
 ### Session multijoueur générique (SSE + POST)
 

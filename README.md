@@ -1,12 +1,20 @@
 # 🧮 Chronomaths
 
-Application web ludique pour apprendre les 4 opérations (additions, soustractions, multiplications, divisions), destinée aux élèves de CM1.
+Application web ludique pour apprendre les 4 opérations (additions, soustractions, multiplications, divisions), destinée aux élèves de l'école primaire, du CP au CM2.
 
 ## Aperçu
 
 Chronomaths propose des sessions chronométrées de calcul mental où l'enfant doit résoudre des additions, soustractions, multiplications ou divisions contre la montre. L'interface colorée et les animations rendent l'apprentissage amusant et motivant.
 
 ## Fonctionnalités
+
+### Choix du niveau
+
+Sur l'accueil, l'enfant choisit sa classe : **CP, CE1, CE2, CM1 ou CM2**. Les calculs suivent le programme officiel de son année (programmes de 2024 pour le cycle 2, de 2025 pour le cycle 3) : nombres jusqu'à 100 au CP, 1 000 au CE1, 10 000 au CE2, puis les grands nombres au CM. Une opération qui n'est pas encore au programme est grisée — « dès le CE1 » pour la multiplication, « dès le CE2 » pour la division.
+
+Le dernier niveau choisi est retenu par l'appareil et présélectionné à la visite suivante : un clic suffit pour en changer, ce qui convient aussi à une tablette partagée entre frères et sœurs. Les opérations posées suivent le même principe, chaque difficulté ouvrant à partir de son niveau.
+
+Pour l'instant, tous les calculs portent sur des nombres entiers. Les décimaux du CM viendront dans une prochaine version.
 
 ### Choix de l'opération
 
@@ -29,7 +37,7 @@ Tous les modes sont disponibles pour les quatre opérations (sauf opérations po
 | 📖 Révision par table/nombre | 2 min | 18 | Ciblé |
 | 🏁 Multi joueur | — | 20 pts | Course |
 
-Le mode **🏁 Multi joueur** oppose deux joueurs, chacun sur son écran : on saisit son prénom, puis on attend un adversaire — le bouton **« ← Annuler »** permet de quitter l'attente à tout moment. La course de calcul démarre dès qu'un second joueur rejoint.
+Le mode **🏁 Multi joueur** oppose deux joueurs, chacun sur son écran : on saisit son prénom, puis on attend un adversaire — le bouton **« ← Annuler »** permet de quitter l'attente à tout moment. La course de calcul démarre dès qu'un second joueur rejoint. C'est une **course à handicap** : chaque joueur reçoit des calculs de son niveau, et la ligne d'arrivée reste à 20 points. Une enfant de CP peut donc défier une enfant de CM2.
 
 ### Déroulement d'une partie
 
@@ -118,7 +126,10 @@ chronomaths/
 ├── main.go              # Serveur HTTP : embed, routes, main()
 ├── session.go           # Session générique 2 joueurs : matchmaking, SSE, déconnexion
 ├── session_test.go      # Tests de la session générique
-├── race.go              # Course de fusées : génération des questions + jeu
+├── race.go              # Course de fusées : jeu à handicap
+├── race_test.go         # Tests de la course à handicap
+├── levels.go            # Niveaux : chargement, validation et tirage de static/levels.json
+├── levels_test.go       # Tests de la table des niveaux
 ├── connect4.go          # Puissance 4 : logique pure + jeu en ligne
 ├── connect4_test.go     # Tests de la logique de plateau et du jeu en ligne
 ├── battleship.go        # Bataille navale : logique pure + jeu en ligne
@@ -133,6 +144,7 @@ chronomaths/
     ├── games.js         # Section Jeux : logique pure + rendu du Puissance 4
     ├── battleship.js    # Bataille navale en ligne : rendu par snapshot
     ├── battleship.css   # Styles des grilles de la bataille navale
+    ├── levels.json      # Niveaux du CP au CM2 : familles de calculs par opération
     ├── manifest.json    # Web App Manifest (PWA)
     ├── sw.js            # Service Worker
     └── icon.svg         # Icône application
@@ -174,10 +186,9 @@ var staticFiles embed.FS
 
 #### Génération des questions
 
-- **Additions** : difficulté mixte — 20% facile (2-20 + 2-20), 50% moyen (10-99 + 2-50), 30% difficile (50-99 + 50-99).
-- **Soustractions** : difficulté mixte, résultat toujours positif — 20% facile, 50% moyen, 30% difficile.
-- **Multiplications** : générées aléatoirement parmi les tables de 2 à 10 (81 combinaisons). Mélange Fisher-Yates.
-- **Divisions** : basées sur les tables de multiplication inversées (résultat toujours exact, sans reste).
+Toutes les plages de nombres vivent dans **`static/levels.json`**, lu à la fois par le solo (`app.js`) et par la course (`levels.go`). Pour chaque opération et chaque niveau, le fichier décrit quelques *familles* de calculs pondérées : « ajouter 9, 19 ou 29 au CE1 », « soustraire des centaines entières, sans retenue », « un nombre de 11 à 99 par un nombre inférieur à 10 ». Chaque famille fixe ses deux opérandes (liste de valeurs ou intervalle), peut borner le résultat, interdire la retenue, ou échanger l'ordre d'affichage. Une division tombe toujours juste : elle est décrite par son quotient et son diviseur. Dans une même série, une question n'est pas reposée tant que le niveau offre autre chose.
+
+Les nombres s'affichent à la française (`720 163`), avec une espace fine insécable qui ne coupe jamais un nombre en fin de ligne.
 
 #### Gestion du temps
 
@@ -187,12 +198,9 @@ var staticFiles embed.FS
 
 ## Personnalisation
 
-### Modifier les tables
+### Modifier un niveau
 
-Dans `app.js`, ligne 20 :
-```javascript
-const tables = [2, 3, 4, 5, 6, 7, 8, 9, 10];
-```
+Toutes les plages de nombres vivent dans `static/levels.json`, lu à la fois par le solo et par la course. Chaque niveau y est décrit par des familles de calculs pondérées, et chaque famille porte une note qui cite la procédure du programme qu'elle entraîne. Le serveur vérifie le fichier au démarrage et refuse de démarrer s'il est mal formé.
 
 ### Modifier les modes
 
