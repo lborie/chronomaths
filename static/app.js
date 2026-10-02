@@ -2,7 +2,8 @@
 // CONFIGURATION GLOBALE
 // ============================================================
 const config = {
-    operation: 'multiplication' // 'multiplication' | 'addition' | 'subtraction' | 'division'
+    operation: 'multiplication', // 'multiplication' | 'addition' | 'subtraction' | 'division'
+    level: null // 'cp' | 'ce1' | 'ce2' | 'cm1' | 'cm2' ; null tant qu'aucun niveau n'est choisi
 };
 
 function getOperatorSymbol() {
@@ -75,119 +76,120 @@ const elements = {
 // GÉNÉRATION DE QUESTIONS
 // ============================================================
 
-// Multiplications : toutes combinaisons tables 2-10
-function generateMultiplicationQuestions(count) {
-    const questions = [];
-    const tables = [2, 3, 4, 5, 6, 7, 8, 9, 10];
+// ============================================================
+// NIVEAUX — table unique static/levels.json
+// Lue ici pour le solo et par levels.go pour la course : les plages de nombres
+// n'existent qu'à un seul endroit. levelDrawFamily doit garder EXACTEMENT la
+// sémantique de drawFamily (levels.go), celle du §5.3 du spec des niveaux.
+// ============================================================
 
-    const allCombinations = [];
-    for (const a of tables) {
-        for (const b of tables) {
-            allCombinations.push({ a, b, answer: a * b });
+// levelsData reste null tant que levels.json n'est pas chargé : les cartes
+// d'opération restent alors inactives.
+let levelsData = null;
+
+const LEVEL_MAX_TRIES = 100;  // aligné sur maxDrawTries (levels.go)
+const LEVEL_DEDUP_TRIES = 20; // retirages pour éviter un doublon dans une série
+
+// levelPick tire uniformément une valeur d'un opérande. Un intervalle n'est
+// jamais déplié en liste : certaines familles couvrent près d'un million de
+// valeurs.
+function levelPick(spec) {
+    if (Array.isArray(spec)) return spec[randInt(0, spec.length - 1)];
+    const step = spec.step || 1;
+    return spec.min + step * randInt(0, Math.floor((spec.max - spec.min) / step));
+}
+
+// levelHasCarry dit si l'opération posée en colonnes produit une retenue.
+function levelHasCarry(op, a, b) {
+    while (a > 0 || b > 0) {
+        const da = a % 10, db = b % 10;
+        if (op === 'addition' && da + db >= 10) return true;
+        if (op === 'subtraction' && da < db) return true;
+        a = Math.floor(a / 10);
+        b = Math.floor(b / 10);
+    }
+    return false;
+}
+
+// levelDrawFamily applique le §5.3 à une famille. Après LEVEL_MAX_TRIES rejets,
+// il garde le dernier tirage : les tests Go rendent ce cas impossible avec le
+// fichier livré.
+function levelDrawFamily(op, fam) {
+    let q = null;
+    for (let i = 0; i < LEVEL_MAX_TRIES; i++) {
+        const b = levelPick(fam.b);
+        let a, r;
+        if (op === 'division') {
+            r = levelPick(fam.q);
+            a = r * b;
+        } else {
+            a = levelPick(fam.a);
+            r = op === 'addition' ? a + b : op === 'subtraction' ? a - b : a * b;
         }
+        q = { a, b, answer: r };
+        if (r < (fam.rmin || 0)) continue;
+        if (fam.rmax !== undefined && r > fam.rmax) continue;
+        if (fam.carry === false && levelHasCarry(op, a, b)) continue;
+        if (fam.swap && Math.random() < 0.5) q = { a: b, b: a, answer: r };
+        return q;
     }
-
-    shuffleArray(allCombinations);
-
-    while (questions.length < count) {
-        const remaining = count - questions.length;
-        questions.push(...allCombinations.slice(0, remaining));
-        shuffleArray(allCombinations);
-    }
-
-    return questions;
+    console.warn('levels.json : tirage épuisé', op, fam.note);
+    return q;
 }
 
-// Additions : difficulté mixte
-function generateAdditionQuestions(count) {
-    const pool = [];
-
-    // 20% facile (2-20 + 2-20)
-    for (let i = 0; i < 20; i++) {
-        const a = randInt(2, 20), b = randInt(2, 20);
-        pool.push({ a, b, answer: a + b });
+// levelPickFamily choisit une famille avec une probabilité w / Σw.
+function levelPickFamily(families) {
+    const total = families.reduce((sum, f) => sum + f.w, 0);
+    let x = randInt(0, total - 1);
+    for (const f of families) {
+        if (x < f.w) return f;
+        x -= f.w;
     }
-    // 50% moyen (10-99 + 2-50)
-    for (let i = 0; i < 50; i++) {
-        const a = randInt(10, 99), b = randInt(2, 50);
-        pool.push({ a, b, answer: a + b });
-    }
-    // 30% difficile (50-99 + 50-99)
-    for (let i = 0; i < 30; i++) {
-        const a = randInt(50, 99), b = randInt(50, 99);
-        pool.push({ a, b, answer: a + b });
-    }
+    return families[families.length - 1];
+}
 
-    shuffleArray(pool);
+function levelDraw(op, level) {
+    return levelDrawFamily(op, levelPickFamily(levelsData.operations[op][level].families));
+}
 
+// generateLevelQuestions tire une série. Une question déjà posée dans la série
+// est retirée jusqu'à LEVEL_DEDUP_TRIES fois : c'est l'absence de doublons
+// qu'offrait le mélange des 81 combinaisons des anciens générateurs.
+function generateLevelQuestions(op, level, count) {
+    const seen = new Set();
     const questions = [];
     while (questions.length < count) {
-        const remaining = count - questions.length;
-        questions.push(...pool.slice(0, remaining));
-        shuffleArray(pool);
-    }
-    return questions;
-}
-
-// Soustractions : résultat toujours positif
-function generateSubtractionQuestions(count) {
-    const pool = [];
-    // 20% facile
-    for (let i = 0; i < 20; i++) {
-        const b = randInt(2, 10);
-        const result = randInt(1, 10);
-        pool.push({ a: result + b, b, answer: result });
-    }
-    // 50% moyen
-    for (let i = 0; i < 50; i++) {
-        const a = randInt(20, 99);
-        const b = randInt(2, Math.min(a - 1, 50));
-        pool.push({ a, b, answer: a - b });
-    }
-    // 30% difficile
-    for (let i = 0; i < 30; i++) {
-        const a = randInt(50, 99);
-        const b = randInt(20, a - 1);
-        pool.push({ a, b, answer: a - b });
-    }
-    shuffleArray(pool);
-    const questions = [];
-    while (questions.length < count) {
-        const remaining = count - questions.length;
-        questions.push(...pool.slice(0, remaining));
-        shuffleArray(pool);
-    }
-    return questions;
-}
-
-// Divisions : basées sur les tables de multiplication (résultat exact)
-function generateDivisionQuestions(count) {
-    const tables = [2, 3, 4, 5, 6, 7, 8, 9, 10];
-    const allCombinations = [];
-    for (const divisor of tables) {
-        for (const quotient of tables) {
-            allCombinations.push({ a: divisor * quotient, b: divisor, answer: quotient });
+        let q = levelDraw(op, level);
+        for (let i = 0; i < LEVEL_DEDUP_TRIES && seen.has(`${q.a},${q.b}`); i++) {
+            q = levelDraw(op, level);
         }
-    }
-    shuffleArray(allCombinations);
-    const questions = [];
-    while (questions.length < count) {
-        const remaining = count - questions.length;
-        questions.push(...allCombinations.slice(0, remaining));
-        shuffleArray(allCombinations);
+        seen.add(`${q.a},${q.b}`);
+        questions.push(q);
     }
     return questions;
 }
 
 function generateQuestions(count) {
-    switch (config.operation) {
-        case 'multiplication': return generateMultiplicationQuestions(count);
-        case 'addition': return generateAdditionQuestions(count);
-        case 'subtraction': return generateSubtractionQuestions(count);
-        case 'division': return generateDivisionQuestions(count);
-        default: return generateMultiplicationQuestions(count);
-    }
+    return generateLevelQuestions(config.operation, config.level, count);
 }
+
+// loadLevels charge la table au démarrage. Le Service Worker la sert depuis son
+// cache : le solo reste jouable hors ligne.
+async function loadLevels() {
+    try {
+        const res = await fetch('levels.json');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        levelsData = await res.json();
+    } catch (err) {
+        console.error('levels.json :', err);
+        document.getElementById('home-subtitle').textContent =
+            'Impossible de charger les niveaux. Vérifie ta connexion.';
+        return;
+    }
+    onLevelsLoaded();
+}
+
+function onLevelsLoaded() {}
 
 // Révision par table (multiplications) — tables: array de nombres
 function generateTableQuestions(tables, count) {
@@ -1723,3 +1725,5 @@ multiEl.btnPlayAgainMulti.addEventListener('click', () => {
     sessionClose();
     showScreen('modes');
 });
+
+loadLevels();
