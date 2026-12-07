@@ -26,7 +26,9 @@ L'enfant choisit ensuite l'opération qu'elle souhaite travailler. Chaque carte 
 
 ### Modes de jeu
 
-Tous les modes sont disponibles pour chaque opération ouverte au niveau choisi. Les opérations posées n'existent pas pour la division, et chacune de leurs difficultés ouvre à partir de son niveau : l'addition posée dès le CP, la soustraction dès le CE1, la multiplication dès le CE2.
+Tous les modes sont disponibles pour chaque opération ouverte au niveau choisi. Chaque difficulté des opérations posées ouvre à partir de son niveau : l'addition posée dès le CP, la soustraction dès le CE1, la multiplication dès le CE2, la division dès le CM1 (4 chiffres au CM2).
+
+La **division posée** se fait à la potence, soustractions écrites, avec un diviseur de 2 à 9 comme au programme : chaque chiffre qu'on écrirait sur son cahier est une case — quotient, produits, restes, chiffres abaissés — et le curseur avance dans l'ordre du calcul. Après vérification, une case fausse affiche le bon chiffre, pour voir où le calcul a dérapé ; le corrigé donne le quotient et le reste (« 157 ÷ 6 = 26, reste 1 »).
 
 | Mode | Durée | Calculs | Difficulté |
 |------|-------|---------|------------|
