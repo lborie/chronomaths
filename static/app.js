@@ -835,6 +835,7 @@ const poseeState = {
     wrongCount: 0,
     history: [],
     validated: false,
+    validatedAt: 0, // instant de la dernière vérification (performance.now)
     op: null, // opération de la grille affichée, qui peut différer de config.operation
     layout: null // disposition de la division en cours (divisionLayout)
 };
@@ -1562,6 +1563,7 @@ function finishPoseeValidation(allCorrect) {
     const text = poseeSolutionText(poseeState.a, poseeState.b);
 
     poseeState.validated = true;
+    poseeState.validatedAt = performance.now();
     poseeState.history.push({ text, isCorrect: allCorrect });
 
     if (allCorrect) {
@@ -1723,7 +1725,13 @@ function validateSubtractionCarries() {
     });
 }
 
+// « Suivant » prend la place de « Vérifier », au même endroit : le second tap
+// d'un double tap y tombait et la correction disparaissait avant d'avoir été
+// vue — pour la division, avec les pastilles des bons chiffres.
+const NEXT_GUARD_MS = 400;
+
 function nextPosee() {
+    if (performance.now() - poseeState.validatedAt < NEXT_GUARD_MS) return;
     generatePosee();
 }
 
