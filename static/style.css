@@ -1612,6 +1612,39 @@ body::after {
     cursor: default;
 }
 
+/* Potence de la division posée : une grille CSS où chaque case est placée par
+   ses coordonnées (renderDivisionPosee), et non une pile de lignes. */
+.posee-grid.posee-division {
+    display: grid;
+    grid-template-columns: repeat(var(--posee-cols), 48px);
+    grid-auto-rows: 48px;
+    gap: 4px;
+    justify-content: center;
+    align-items: stretch;
+    max-width: none;
+}
+
+.posee-division .posee-cell,
+.posee-division .posee-input {
+    width: 100%;
+    height: 100%;
+}
+
+/* Les deux traits de la potence, centrés dans la gouttière de 4 px : le
+   vertical sur toute la hauteur, l'horizontal sous le diviseur. */
+.posee-div-bar {
+    border-left: 3px solid var(--text);
+    margin-left: -3.5px;
+    pointer-events: none;
+}
+
+.posee-div-line {
+    align-self: end;
+    border-bottom: 3px solid var(--text);
+    margin: 0 0 -3.5px -2px;
+    pointer-events: none;
+}
+
 /* Results card for posee */
 .posee-results-card {
     background: var(--card-bg);
