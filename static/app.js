@@ -917,6 +917,74 @@ function generatePosee() {
     }
 }
 
+// ============================================================
+// DIVISION POSÉE - Disposition et tirage
+// ============================================================
+
+// divisionLayout calcule toute la potence d'une division posée, forme A
+// (soustractions écrites) : c'est la seule source de la disposition, le rendu
+// et la vérification en découlent. Un seul repère pour la grille : ligne 0 =
+// dividende, colonne 0 réservée aux « − », chiffre i du dividende en colonne
+// i + 1 ; diviseur en (0, leftCols), chiffre i du quotient en (1, leftCols + i).
+// inputs suit l'ordre du calcul, qui est aussi l'ordre de saisie.
+function divisionLayout(a, b) {
+    const digits = String(a);
+    const n = digits.length;
+    const leftCols = n + 1;
+    const inputs = [];
+    const fixed = [...digits].map((d, i) => ({ row: 0, col: i + 1, text: d, kind: 'dividend' }));
+    fixed.push({ row: 0, col: leftCols, text: String(b), kind: 'divisor' });
+
+    // Le premier nombre partagé prend un chiffre s'il suffit, deux sinon : le
+    // quotient ne commence jamais par 0. end est la colonne de son dernier
+    // chiffre, row la ligne où il est écrit.
+    let end = Number(digits[0]) >= b ? 1 : 2;
+    let partial = Number(digits.slice(0, end));
+    let row = 0;
+    let quotient = 0;
+    let qCount = 0;
+    for (;;) {
+        const q = Math.floor(partial / b);
+        quotient = quotient * 10 + q;
+        inputs.push({ row: 1, col: leftCols + qCount++, digit: String(q), kind: 'quotient' });
+        // Un 0 au quotient n'écrit pas de ligne « − 0 » : on abaisse le
+        // chiffre suivant sur la même ligne.
+        if (q > 0) {
+            const product = String(q * b);
+            const start = end - product.length + 1;
+            fixed.push({ row: row + 1, col: start - 1, text: '−', kind: 'minus' });
+            [...product].forEach((d, j) => inputs.push({ row: row + 1, col: start + j, digit: d, kind: 'product' }));
+            partial -= q * b;
+            row += 2;
+            // Le reste est inférieur au diviseur, donc d'un seul chiffre, 0 compris.
+            inputs.push({ row, col: end, digit: String(partial), kind: 'remainder' });
+        }
+        if (end === n) break;
+        end++;
+        const down = digits[end - 1];
+        inputs.push({ row, col: end, digit: down, kind: 'down' });
+        partial = partial * 10 + Number(down);
+    }
+    return { quotient, remainder: partial, leftCols, cols: leftCols + qCount, rows: row + 1, inputs, fixed };
+}
+
+// drawDivisionPosee tire une division posée. Le diviseur va de 2 à 9 : le
+// programme ne pose pas de diviseur à deux chiffres avant la 6e. En moyen et en
+// difficile, une division sur quatre au moins garde un 0 au quotient, le cas le
+// plus délicat de la potence, qui sortirait sinon trop rarement.
+function drawDivisionPosee(diff) {
+    const b = randInt(2, 9);
+    // En facile, le premier chiffre suffit à partager : deux étapes.
+    if (diff === 'easy') return { a: randInt(10 * b, 99), b };
+    const [min, max] = diff === 'medium' ? [100, 999] : [1000, 9999];
+    const wantZero = Math.random() < 0.25;
+    let a = randInt(min, max);
+    for (let t = 0; wantZero && t < 100 && !String(Math.floor(a / b)).includes('0'); t++) {
+        a = randInt(min, max);
+    }
+    return { a, b };
+}
+
 // Helpers pour créer les éléments de la grille
 function createCarryRow(maxLen, carryStart, carryEnd, groupIdx) {
     const row = document.createElement('div');
