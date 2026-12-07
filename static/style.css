@@ -1613,12 +1613,28 @@ body::after {
 }
 
 /* Potence de la division posée : une grille CSS où chaque case est placée par
-   ses coordonnées (renderDivisionPosee), et non une pile de lignes. */
+   ses coordonnées (renderDivisionPosee), et non une pile de lignes.
+   La taille des cases suit la largeur disponible et le nombre de colonnes,
+   plafonnée à 48 px : une difficile (9 colonnes pour 9 999 ÷ 2) ne tient pas
+   en cases fixes sur un téléphone, une facile (5 colonnes) garde ses grandes
+   cases. 100cqw est la largeur de contenu de .posee-container, d'où l'on
+   retire les marges et la bordure de la grille et les gouttières. */
+.posee-container {
+    container-type: inline-size;
+}
+
 .posee-grid.posee-division {
+    --pad-x: 1rem;
+    --border: 2px;
+    --gap: 4px;
+    --cell: min(48px, calc((100cqw - 2 * var(--pad-x) - 2 * var(--border) - (var(--posee-cols) - 1) * var(--gap)) / var(--posee-cols)));
     display: grid;
-    grid-template-columns: repeat(var(--posee-cols), 48px);
-    grid-auto-rows: 48px;
-    gap: 4px;
+    grid-template-columns: repeat(var(--posee-cols), var(--cell));
+    grid-auto-rows: var(--cell);
+    gap: var(--gap);
+    padding-left: var(--pad-x);
+    padding-right: var(--pad-x);
+    border-width: var(--border);
     justify-content: center;
     align-items: stretch;
     max-width: none;
@@ -1628,20 +1644,25 @@ body::after {
 .posee-division .posee-input {
     width: 100%;
     height: 100%;
+    font-size: calc(var(--cell) * 0.6);
 }
 
-/* Les deux traits de la potence, centrés dans la gouttière de 4 px : le
-   vertical sur toute la hauteur, l'horizontal sous le diviseur. */
+.posee-division .posee-operator {
+    font-size: calc(var(--cell) * 0.5);
+}
+
+/* Les deux traits de la potence, centrés dans la gouttière : le vertical sur
+   toute la hauteur, l'horizontal sous le diviseur. */
 .posee-div-bar {
     border-left: 3px solid var(--text);
-    margin-left: -3.5px;
+    margin-left: calc(-1 * (var(--gap) / 2 + 1.5px));
     pointer-events: none;
 }
 
 .posee-div-line {
     align-self: end;
     border-bottom: 3px solid var(--text);
-    margin: 0 0 -3.5px -2px;
+    margin: 0 0 calc(-1 * (var(--gap) / 2 + 1.5px)) calc(-1 * var(--gap) / 2);
     pointer-events: none;
 }
 
@@ -1755,6 +1776,18 @@ body::after {
 }
 
 @media (max-width: 400px) {
+    /* La potence reprend les marges du conteneur et de la grille : à 320 px,
+       chaque pixel gagné va aux 9 colonnes d'une difficile. */
+    .posee-container:has(.posee-division) {
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+    }
+
+    .posee-grid.posee-division {
+        --pad-x: 0.25rem;
+        --gap: 2px;
+    }
+
     /* Les cinq pastilles de niveau demandent 310 px à padding normal, pour
        288 disponibles à 320 px (mesuré) : elles passaient sur deux lignes.
        0.45rem les ramène sur une seule ; min-width garde les 44 px tactiles. */

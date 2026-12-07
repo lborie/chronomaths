@@ -922,7 +922,6 @@ function generatePosee() {
     // Les autres posées retirent les réglages de la potence : sans cela, une
     // addition posée après une division garderait sa grille.
     poseeEl.grid.classList.remove('posee-division');
-    poseeEl.grid.style.removeProperty('--posee-rows');
     if (op === 'multiplication') {
         renderMultiplicationPosee();
     } else {
@@ -1118,7 +1117,6 @@ function renderDivisionPosee() {
     grid.textContent = '';
     grid.classList.add('posee-division');
     grid.style.setProperty('--posee-cols', layout.cols);
-    grid.style.setProperty('--posee-rows', layout.rows);
     const place = (el, row, col) => {
         el.style.gridRow = row + 1;
         el.style.gridColumn = col + 1;
