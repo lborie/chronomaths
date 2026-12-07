@@ -449,11 +449,26 @@ function needsLevel(target) {
     return LEVEL_SCREENS.includes(target) || (target === 'multiJoin' && onlineFlow.back === 'modes');
 }
 
+// poseeGridMatches dit si la grille des posées affichée vaut encore pour
+// l'opération et le niveau courants.
+function poseeGridMatches() {
+    const op = config.operation;
+    return poseeState.op === op && levelReached(levelsData.posee[op][poseeState.difficulty]);
+}
+
 window.addEventListener('popstate', (event) => {
     let target = event.state && event.state.screen ? event.state.screen : 'home';
     if (needsLevel(target)) {
         if (levelsData && config.level && levelAvailable(config.operation, config.level)) {
             updateModesScreen();
+            // L'écran des posées garde la grille de la dernière posée tirée. Si
+            // elle est d'une autre opération (Vérifier y choisirait la mauvaise
+            // correction, et plantait en division) ou d'une difficulté fermée au
+            // niveau actuel, on repart du choix de la difficulté.
+            if (target === 'posee' && !poseeGridMatches()) {
+                target = 'poseeDifficulty';
+                history.replaceState({ screen: target }, '', '#' + target);
+            }
         } else {
             target = 'home';
             history.replaceState({ screen: 'home' }, '', '#home');
@@ -820,6 +835,7 @@ const poseeState = {
     wrongCount: 0,
     history: [],
     validated: false,
+    op: null, // opération de la grille affichée, qui peut différer de config.operation
     layout: null // disposition de la division en cours (divisionLayout)
 };
 
@@ -859,14 +875,17 @@ poseeEl.difficultyBtns.forEach(btn => {
         poseeState.history = [];
         poseeEl.correctCount.textContent = '0';
         poseeEl.wrongCount.textContent = '0';
-        generatePosee();
+        // L'écran d'abord : le rendu donne le focus à la première case, et le
+        // navigateur ignore focus() sur un élément encore en display: none.
         showScreen('posee');
+        generatePosee();
     });
 });
 
 function generatePosee() {
     const diff = poseeState.difficulty;
     const op = config.operation;
+    poseeState.op = op;
 
     if (op === 'division') {
         ({ a: poseeState.a, b: poseeState.b } = drawDivisionPosee(diff));
@@ -915,8 +934,13 @@ function generatePosee() {
     poseeEl.btnValidate.style.display = '';
     poseeEl.btnNext.style.display = 'none';
 
+    // Le bouton d'aide n'existe qu'en division ; son état ouvert ou fermé
+    // persiste d'une division à l'autre.
+    poseeHelp.btn.hidden = op !== 'division';
+    poseeHelp.panel.hidden = op !== 'division' || poseeHelp.btn.getAttribute('aria-expanded') !== 'true';
     if (op === 'division') {
         renderDivisionPosee();
+        renderDivisionHelp();
         return;
     }
     // Les autres posées retirent les réglages de la potence : sans cela, une
@@ -951,7 +975,8 @@ function divisionLayout(a, b) {
     // quotient ne commence jamais par 0. end est la colonne de son dernier
     // chiffre, row la ligne où il est écrit.
     let end = Number(digits[0]) >= b ? 1 : 2;
-    let partial = Number(digits.slice(0, end));
+    const first = Number(digits.slice(0, end));
+    let partial = first;
     let row = 0;
     let quotient = 0;
     let qCount = 0;
@@ -977,7 +1002,7 @@ function divisionLayout(a, b) {
         inputs.push({ row, col: end, digit: down, kind: 'down' });
         partial = partial * 10 + Number(down);
     }
-    return { quotient, remainder: partial, leftCols, cols: leftCols + qCount, rows: row + 1, inputs, fixed };
+    return { quotient, remainder: partial, first, leftCols, cols: leftCols + qCount, rows: row + 1, inputs, fixed };
 }
 
 // drawDivisionPosee tire une division posée. Le diviseur va de 2 à 9 : le
@@ -1107,6 +1132,42 @@ function setupInputNavigation(grid) {
 
 const DIVISION_LABELS = { quotient: 'quotient', product: 'produit', remainder: 'reste', down: 'chiffre abaissé' };
 
+const poseeHelp = {
+    btn: document.getElementById('btn-posee-help'),
+    panel: document.getElementById('posee-help')
+};
+
+poseeHelp.btn.addEventListener('click', () => {
+    const open = poseeHelp.btn.getAttribute('aria-expanded') !== 'true';
+    poseeHelp.btn.setAttribute('aria-expanded', String(open));
+    poseeHelp.panel.hidden = !open;
+});
+
+// renderDivisionHelp écrit les étapes de la potence pour la division en cours.
+// Elle ne donne aucun chiffre de la réponse : seulement le premier nombre à
+// partager et le diviseur, qui sont déjà à l'écran.
+function renderDivisionHelp() {
+    const { a, b, layout } = poseeState;
+    const first = formatNumber(layout.first);
+    const steps = [
+        ['Je partage.', ` En ${first}, combien de fois ${b} ? J'écris ce chiffre au quotient, sous le ${b}.`],
+        ['Je multiplie.', ` Ce chiffre × ${b} : j'écris le résultat sur la ligne du −, sous le ${first}.`],
+        ['Je soustrais.', ` ${first} moins ce résultat : j'écris le reste juste en dessous.`],
+        ["J'abaisse.", ` J'écris le chiffre suivant de ${formatNumber(a)} à côté du reste, et je recommence avec ce nouveau nombre.`],
+        ['Trop petit ?', ` Si ce nombre est plus petit que ${b}, j'écris 0 au quotient et j'abaisse tout de suite le chiffre suivant, sans ligne du −.`],
+        ['À la fin,', " quand il n'y a plus de chiffre à abaisser, le nombre de la dernière ligne est le reste."]
+    ];
+    const list = document.createElement('ol');
+    steps.forEach(([verb, rest]) => {
+        const item = document.createElement('li');
+        const strong = document.createElement('strong');
+        strong.textContent = verb;
+        item.append(strong, rest);
+        list.appendChild(item);
+    });
+    poseeHelp.panel.replaceChildren(list);
+}
+
 // renderDivisionPosee dessine la potence décrite par poseeState.layout. Chaque
 // case est placée sur la grille CSS par ses coordonnées ; les cases à saisir
 // sont ajoutées dans l'ordre du calcul, si bien que l'ordre du DOM — donc la
@@ -1184,23 +1245,32 @@ function setupDivisionNavigation(grid) {
     });
 }
 
-// validateDivisionPosee colore chaque case. Une case fausse ou vide prend le bon
-// chiffre, comme une retenue manquée : sans cela, une erreur sur le premier
-// chiffre du quotient rendrait toute la suite rouge sans montrer où le calcul
-// a dérapé.
+// validateDivisionPosee colore chaque case. Une case fausse ou vide garde ce que
+// l'enfant a tapé, en rouge, et le bon chiffre s'affiche en pastille dans son
+// coin : sans lui, une erreur sur le premier chiffre du quotient rendrait toute
+// la suite rouge sans montrer où le calcul a dérapé ; sans le chiffre tapé, une
+// case rouge portant le bon chiffre semblait juste et marquée fausse.
 function validateDivisionPosee() {
-    const inputs = poseeEl.grid.querySelectorAll('input');
+    const grid = poseeEl.grid;
+    const inputs = grid.querySelectorAll('input');
     let allCorrect = true;
     poseeState.layout.inputs.forEach((c, i) => {
         const inp = inputs[i];
         inp.readOnly = true;
         if (inp.value === c.digit) {
             inp.classList.add('posee-input-correct');
-        } else {
-            allCorrect = false;
-            inp.value = c.digit;
-            inp.classList.add('posee-input-wrong');
+            return;
         }
+        allCorrect = false;
+        inp.classList.add('posee-input-wrong');
+        inp.setAttribute('aria-label', `${DIVISION_LABELS[c.kind]}, attendu ${c.digit}`);
+        const fix = document.createElement('div');
+        fix.className = 'posee-div-fix';
+        fix.textContent = c.digit;
+        fix.setAttribute('aria-hidden', 'true');
+        fix.style.gridRow = c.row + 1;
+        fix.style.gridColumn = c.col + 1;
+        grid.appendChild(fix);
     });
     finishPoseeValidation(allCorrect);
 }

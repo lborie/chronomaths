@@ -1666,6 +1666,98 @@ body::after {
     pointer-events: none;
 }
 
+/* Bouton « Comment poser ? » et son panneau, sous la potence. display: block
+   l'emporterait sur l'attribut hidden : la règle [hidden] le rétablit. */
+.posee-help-btn {
+    display: block;
+    margin: 0 auto 0.75rem;
+    min-height: 44px;
+    padding: 0.5rem 1.1rem;
+    border: 2px solid #e9ecef;
+    border-radius: 999px;
+    background: var(--card-bg-solid);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.posee-help-btn[aria-expanded="true"] {
+    border-color: var(--secondary);
+}
+
+.posee-help {
+    margin: 0 auto 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: 1rem;
+    background: #f8f9fa;
+    color: var(--text);
+    font-size: 0.95rem;
+    line-height: 1.45;
+    text-align: left;
+}
+
+.posee-help ol {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.posee-help li + li {
+    margin-top: 0.35rem;
+}
+
+.posee-help-btn[hidden],
+.posee-help[hidden] {
+    display: none;
+}
+
+/* Pastille du bon chiffre, au coin d'une case fausse de la potence : la case
+   garde ce que l'enfant a tapé. Placée sur la même cellule de grille, après la
+   case dans le DOM, elle passe au-dessus. Elle ne déborde que vers le haut :
+   décalée vers la droite, elle mordait sur la case voisine (6,5 px à 375 px),
+   et « 2 1 » portait deux pastilles dont on ne savait plus à quelle case elles
+   allaient. Vert foncé : 4,7:1 avec le blanc (AA). */
+.posee-div-fix {
+    justify-self: end;
+    align-self: start;
+    z-index: 1;
+    min-width: calc(var(--cell) * 0.5);
+    height: calc(var(--cell) * 0.5);
+    padding: 0 2px;
+    transform: translateY(-45%);
+    border-radius: 999px;
+    background: #1e8449;
+    color: #fff;
+    font-size: calc(var(--cell) * 0.38);
+    font-weight: 700;
+    line-height: calc(var(--cell) * 0.5);
+    text-align: center;
+    pointer-events: none;
+}
+
+/* La potence reprend les marges du conteneur et de la grille tant que
+   .container n'est pas élargi (600 px) : sous 400 px seulement, les cases
+   rétrécissaient juste au-dessus (29 px à 412 px contre 36 à 400). À 320 px,
+   chaque pixel gagné va aux 9 colonnes d'une difficile. */
+@media (max-width: 599px) {
+    .posee-container:has(.posee-division) {
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+    }
+
+    .posee-grid.posee-division {
+        --pad-x: 0.25rem;
+        --gap: 2px;
+    }
+}
+
+@media (hover: hover) {
+    .posee-help-btn:hover {
+        border-color: var(--secondary);
+    }
+}
+
 /* Results card for posee */
 .posee-results-card {
     background: var(--card-bg);
@@ -1776,17 +1868,6 @@ body::after {
 }
 
 @media (max-width: 400px) {
-    /* La potence reprend les marges du conteneur et de la grille : à 320 px,
-       chaque pixel gagné va aux 9 colonnes d'une difficile. */
-    .posee-container:has(.posee-division) {
-        padding-left: 0.5rem;
-        padding-right: 0.5rem;
-    }
-
-    .posee-grid.posee-division {
-        --pad-x: 0.25rem;
-        --gap: 2px;
-    }
 
     /* Les cinq pastilles de niveau demandent 310 px à padding normal, pour
        288 disponibles à 320 px (mesuré) : elles passaient sur deux lignes.
