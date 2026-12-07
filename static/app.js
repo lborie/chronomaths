@@ -449,11 +449,26 @@ function needsLevel(target) {
     return LEVEL_SCREENS.includes(target) || (target === 'multiJoin' && onlineFlow.back === 'modes');
 }
 
+// poseeGridMatches dit si la grille des posées affichée vaut encore pour
+// l'opération et le niveau courants.
+function poseeGridMatches() {
+    const op = config.operation;
+    return poseeState.op === op && levelReached(levelsData.posee[op][poseeState.difficulty]);
+}
+
 window.addEventListener('popstate', (event) => {
     let target = event.state && event.state.screen ? event.state.screen : 'home';
     if (needsLevel(target)) {
         if (levelsData && config.level && levelAvailable(config.operation, config.level)) {
             updateModesScreen();
+            // L'écran des posées garde la grille de la dernière posée tirée. Si
+            // elle est d'une autre opération (Vérifier y choisirait la mauvaise
+            // correction, et plantait en division) ou d'une difficulté fermée au
+            // niveau actuel, on repart du choix de la difficulté.
+            if (target === 'posee' && !poseeGridMatches()) {
+                target = 'poseeDifficulty';
+                history.replaceState({ screen: target }, '', '#' + target);
+            }
         } else {
             target = 'home';
             history.replaceState({ screen: 'home' }, '', '#home');
@@ -485,22 +500,18 @@ function updateModesScreen() {
     document.getElementById('modes-title-text').textContent = `${l.title} · ${levelName(config.level)}`;
     document.getElementById('modes-subtitle').textContent = l.subtitle;
 
-    // Posée section (hidden for division)
-    const showPosee = op !== 'division';
-    document.getElementById('posee-section').style.display = showPosee ? '' : 'none';
-
-    if (showPosee) {
-        const poseeLabels = {
-            multiplication: { title: 'Multiplications posées', desc: 'Apprends à poser les multiplications avec retenue', singular: 'Multiplication posée' },
-            addition: { title: 'Additions posées', desc: 'Apprends à poser les additions avec retenue', singular: 'Addition posée' },
-            subtraction: { title: 'Soustractions posées', desc: 'Apprends à poser les soustractions avec retenue', singular: 'Soustraction posée' }
-        };
-        const pl = poseeLabels[op];
-        document.getElementById('posee-btn-title').textContent = pl.title;
-        document.getElementById('posee-btn-desc').textContent = pl.desc;
-        document.getElementById('posee-diff-title').textContent = pl.singular;
-        document.getElementById('posee-screen-title').textContent = pl.singular;
-    }
+    // Section des posées, présente pour les quatre opérations
+    const poseeLabels = {
+        multiplication: { title: 'Multiplications posées', desc: 'Apprends à poser les multiplications avec retenue', singular: 'Multiplication posée' },
+        addition: { title: 'Additions posées', desc: 'Apprends à poser les additions avec retenue', singular: 'Addition posée' },
+        subtraction: { title: 'Soustractions posées', desc: 'Apprends à poser les soustractions avec retenue', singular: 'Soustraction posée' },
+        division: { title: 'Divisions posées', desc: 'Apprends à poser les divisions avec reste', singular: 'Division posée' }
+    };
+    const pl = poseeLabels[op];
+    document.getElementById('posee-btn-title').textContent = pl.title;
+    document.getElementById('posee-btn-desc').textContent = pl.desc;
+    document.getElementById('posee-diff-title').textContent = pl.singular;
+    document.getElementById('posee-screen-title').textContent = pl.singular;
 
     // Posée difficulty details
     const poseeDetails = {
@@ -518,6 +529,11 @@ function updateModesScreen() {
             easy: { details: '2 chiffres', example: 'ex: 74 − 28' },
             medium: { details: '3 chiffres', example: 'ex: 547 − 283' },
             hard: { details: '4 chiffres', example: 'ex: 5432 − 2876' }
+        },
+        division: {
+            easy: { details: '2 chiffres', example: 'ex: 87 ÷ 4' },
+            medium: { details: '3 chiffres', example: 'ex: 157 ÷ 6' },
+            hard: { details: '4 chiffres', example: `ex: ${formatNumber(7452)} ÷ 6` }
         }
     };
     // Une difficulté au-dessus du niveau est grisée « dès le CE2 » ; quand les
@@ -818,7 +834,10 @@ const poseeState = {
     correctCount: 0,
     wrongCount: 0,
     history: [],
-    validated: false
+    validated: false,
+    validatedAt: 0, // instant de la dernière vérification (performance.now)
+    op: null, // opération de la grille affichée, qui peut différer de config.operation
+    layout: null // disposition de la division en cours (divisionLayout)
 };
 
 const poseeEl = {
@@ -857,16 +876,22 @@ poseeEl.difficultyBtns.forEach(btn => {
         poseeState.history = [];
         poseeEl.correctCount.textContent = '0';
         poseeEl.wrongCount.textContent = '0';
-        generatePosee();
+        // L'écran d'abord : le rendu donne le focus à la première case, et le
+        // navigateur ignore focus() sur un élément encore en display: none.
         showScreen('posee');
+        generatePosee();
     });
 });
 
 function generatePosee() {
     const diff = poseeState.difficulty;
     const op = config.operation;
+    poseeState.op = op;
 
-    if (op === 'multiplication') {
+    if (op === 'division') {
+        ({ a: poseeState.a, b: poseeState.b } = drawDivisionPosee(diff));
+        poseeState.layout = divisionLayout(poseeState.a, poseeState.b);
+    } else if (op === 'multiplication') {
         if (diff === 'easy') {
             poseeState.a = randInt(10, 99);
             poseeState.b = randInt(2, 9);
@@ -910,11 +935,92 @@ function generatePosee() {
     poseeEl.btnValidate.style.display = '';
     poseeEl.btnNext.style.display = 'none';
 
+    // Le bouton d'aide n'existe qu'en division ; son état ouvert ou fermé
+    // persiste d'une division à l'autre.
+    poseeHelp.btn.hidden = op !== 'division';
+    poseeHelp.panel.hidden = op !== 'division' || poseeHelp.btn.getAttribute('aria-expanded') !== 'true';
+    if (op === 'division') {
+        renderDivisionPosee();
+        renderDivisionHelp();
+        return;
+    }
+    // Les autres posées retirent les réglages de la potence : sans cela, une
+    // addition posée après une division garderait sa grille.
+    poseeEl.grid.classList.remove('posee-division');
     if (op === 'multiplication') {
         renderMultiplicationPosee();
     } else {
         renderSimplePosee();
     }
+}
+
+// ============================================================
+// DIVISION POSÉE - Disposition et tirage
+// ============================================================
+
+// divisionLayout calcule toute la potence d'une division posée, forme A
+// (soustractions écrites) : c'est la seule source de la disposition, le rendu
+// et la vérification en découlent. Un seul repère pour la grille : ligne 0 =
+// dividende, colonne 0 réservée aux « − », chiffre i du dividende en colonne
+// i + 1 ; diviseur en (0, leftCols), chiffre i du quotient en (1, leftCols + i).
+// inputs suit l'ordre du calcul, qui est aussi l'ordre de saisie.
+function divisionLayout(a, b) {
+    const digits = String(a);
+    const n = digits.length;
+    const leftCols = n + 1;
+    const inputs = [];
+    const fixed = [...digits].map((d, i) => ({ row: 0, col: i + 1, text: d, kind: 'dividend' }));
+    fixed.push({ row: 0, col: leftCols, text: String(b), kind: 'divisor' });
+
+    // Le premier nombre partagé prend un chiffre s'il suffit, deux sinon : le
+    // quotient ne commence jamais par 0. end est la colonne de son dernier
+    // chiffre, row la ligne où il est écrit.
+    let end = Number(digits[0]) >= b ? 1 : 2;
+    const first = Number(digits.slice(0, end));
+    let partial = first;
+    let row = 0;
+    let quotient = 0;
+    let qCount = 0;
+    for (;;) {
+        const q = Math.floor(partial / b);
+        quotient = quotient * 10 + q;
+        inputs.push({ row: 1, col: leftCols + qCount++, digit: String(q), kind: 'quotient' });
+        // Un 0 au quotient n'écrit pas de ligne « − 0 » : on abaisse le
+        // chiffre suivant sur la même ligne.
+        if (q > 0) {
+            const product = String(q * b);
+            const start = end - product.length + 1;
+            fixed.push({ row: row + 1, col: start - 1, text: '−', kind: 'minus' });
+            [...product].forEach((d, j) => inputs.push({ row: row + 1, col: start + j, digit: d, kind: 'product' }));
+            partial -= q * b;
+            row += 2;
+            // Le reste est inférieur au diviseur, donc d'un seul chiffre, 0 compris.
+            inputs.push({ row, col: end, digit: String(partial), kind: 'remainder' });
+        }
+        if (end === n) break;
+        end++;
+        const down = digits[end - 1];
+        inputs.push({ row, col: end, digit: down, kind: 'down' });
+        partial = partial * 10 + Number(down);
+    }
+    return { quotient, remainder: partial, first, leftCols, cols: leftCols + qCount, rows: row + 1, inputs, fixed };
+}
+
+// drawDivisionPosee tire une division posée. Le diviseur va de 2 à 9 : le
+// programme ne pose pas de diviseur à deux chiffres avant la 6e. En moyen et en
+// difficile, une division sur quatre au moins garde un 0 au quotient, le cas le
+// plus délicat de la potence, qui sortirait sinon trop rarement.
+function drawDivisionPosee(diff) {
+    const b = randInt(2, 9);
+    // En facile, le premier chiffre suffit à partager : deux étapes.
+    if (diff === 'easy') return { a: randInt(10 * b, 99), b };
+    const [min, max] = diff === 'medium' ? [100, 999] : [1000, 9999];
+    const wantZero = Math.random() < 0.25;
+    let a = randInt(min, max);
+    for (let t = 0; wantZero && t < 100 && !String(Math.floor(a / b)).includes('0'); t++) {
+        a = randInt(min, max);
+    }
+    return { a, b };
 }
 
 // Helpers pour créer les éléments de la grille
@@ -1019,6 +1125,155 @@ function setupInputNavigation(grid) {
             }
         });
     });
+}
+
+// ============================================================
+// DIVISION POSÉE - Rendu, saisie et vérification
+// ============================================================
+
+const DIVISION_LABELS = { quotient: 'quotient', product: 'produit', remainder: 'reste', down: 'chiffre abaissé' };
+
+const poseeHelp = {
+    btn: document.getElementById('btn-posee-help'),
+    panel: document.getElementById('posee-help')
+};
+
+poseeHelp.btn.addEventListener('click', () => {
+    const open = poseeHelp.btn.getAttribute('aria-expanded') !== 'true';
+    poseeHelp.btn.setAttribute('aria-expanded', String(open));
+    poseeHelp.panel.hidden = !open;
+});
+
+// renderDivisionHelp écrit les étapes de la potence pour la division en cours.
+// Elle ne donne aucun chiffre de la réponse : seulement le premier nombre à
+// partager et le diviseur, qui sont déjà à l'écran.
+function renderDivisionHelp() {
+    const { a, b, layout } = poseeState;
+    const first = formatNumber(layout.first);
+    const steps = [
+        ['Je partage.', ` En ${first}, combien de fois ${b} ? J'écris ce chiffre au quotient, sous le ${b}.`],
+        ['Je multiplie.', ` Ce chiffre × ${b} : j'écris le résultat sur la ligne du −, sous le ${first}.`],
+        ['Je soustrais.', ` ${first} moins ce résultat : j'écris le reste juste en dessous.`],
+        ["J'abaisse.", ` J'écris le chiffre suivant de ${formatNumber(a)} à côté du reste, et je recommence avec ce nouveau nombre.`],
+        ['Trop petit ?', ` Si ce nombre est plus petit que ${b}, j'écris 0 au quotient et j'abaisse tout de suite le chiffre suivant, sans ligne du −.`],
+        ['À la fin,', " quand il n'y a plus de chiffre à abaisser, le nombre de la dernière ligne est le reste."]
+    ];
+    const list = document.createElement('ol');
+    steps.forEach(([verb, rest]) => {
+        const item = document.createElement('li');
+        const strong = document.createElement('strong');
+        strong.textContent = verb;
+        item.append(strong, rest);
+        list.appendChild(item);
+    });
+    poseeHelp.panel.replaceChildren(list);
+}
+
+// renderDivisionPosee dessine la potence décrite par poseeState.layout. Chaque
+// case est placée sur la grille CSS par ses coordonnées ; les cases à saisir
+// sont ajoutées dans l'ordre du calcul, si bien que l'ordre du DOM — donc la
+// tabulation et la lecture d'écran — suit le calcul et non les lignes.
+function renderDivisionPosee() {
+    const layout = poseeState.layout;
+    const grid = poseeEl.grid;
+    grid.textContent = '';
+    grid.classList.add('posee-division');
+    grid.style.setProperty('--posee-cols', layout.cols);
+    const place = (el, row, col) => {
+        el.style.gridRow = row + 1;
+        el.style.gridColumn = col + 1;
+        grid.appendChild(el);
+    };
+
+    // Les deux traits de la potence : vertical sur toute la hauteur, et
+    // horizontal sous le diviseur.
+    const bar = document.createElement('div');
+    bar.className = 'posee-div-bar';
+    bar.style.gridRow = `1 / ${layout.rows + 1}`;
+    bar.style.gridColumn = layout.leftCols + 1;
+    grid.appendChild(bar);
+    const line = document.createElement('div');
+    line.className = 'posee-div-line';
+    line.style.gridRow = 1;
+    line.style.gridColumn = `${layout.leftCols + 1} / ${layout.cols + 1}`;
+    grid.appendChild(line);
+
+    layout.fixed.forEach(f => {
+        const cell = document.createElement('div');
+        cell.className = 'posee-cell ' + (f.kind === 'minus' ? 'posee-operator' : 'posee-digit');
+        cell.textContent = f.text;
+        place(cell, f.row, f.col);
+    });
+    layout.inputs.forEach(c => {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.inputMode = 'numeric';
+        input.maxLength = 1;
+        input.className = 'posee-input';
+        input.autocomplete = 'off';
+        input.setAttribute('aria-label', DIVISION_LABELS[c.kind]);
+        place(input, c.row, c.col);
+    });
+
+    setupDivisionNavigation(grid);
+    grid.querySelector('input').focus();
+}
+
+// setupDivisionNavigation : l'ordre du DOM étant celui du calcul, la case
+// suivante est la suivante dans le DOM, quelle que soit sa place à l'écran.
+function setupDivisionNavigation(grid) {
+    const inputs = Array.from(grid.querySelectorAll('input'));
+    inputs.forEach((inp, i) => {
+        inp.addEventListener('input', () => {
+            inp.value = inp.value.replace(/[^0-9]/g, '').slice(-1);
+            if (inp.value && i < inputs.length - 1) inputs[i + 1].focus();
+        });
+        inp.addEventListener('keydown', (e) => {
+            if ((e.key === 'Backspace' && !inp.value) || e.key === 'ArrowLeft') {
+                if (i > 0) {
+                    e.preventDefault();
+                    inputs[i - 1].focus();
+                }
+            } else if (e.key === 'ArrowRight' && i < inputs.length - 1) {
+                e.preventDefault();
+                inputs[i + 1].focus();
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (poseeState.validated) nextPosee();
+                else validatePosee();
+            }
+        });
+    });
+}
+
+// validateDivisionPosee colore chaque case. Une case fausse ou vide garde ce que
+// l'enfant a tapé, en rouge, et le bon chiffre s'affiche en pastille dans son
+// coin : sans lui, une erreur sur le premier chiffre du quotient rendrait toute
+// la suite rouge sans montrer où le calcul a dérapé ; sans le chiffre tapé, une
+// case rouge portant le bon chiffre semblait juste et marquée fausse.
+function validateDivisionPosee() {
+    const grid = poseeEl.grid;
+    const inputs = grid.querySelectorAll('input');
+    let allCorrect = true;
+    poseeState.layout.inputs.forEach((c, i) => {
+        const inp = inputs[i];
+        inp.readOnly = true;
+        if (inp.value === c.digit) {
+            inp.classList.add('posee-input-correct');
+            return;
+        }
+        allCorrect = false;
+        inp.classList.add('posee-input-wrong');
+        inp.setAttribute('aria-label', `${DIVISION_LABELS[c.kind]}, attendu ${c.digit}`);
+        const fix = document.createElement('div');
+        fix.className = 'posee-div-fix';
+        fix.textContent = c.digit;
+        fix.setAttribute('aria-hidden', 'true');
+        fix.style.gridRow = c.row + 1;
+        fix.style.gridColumn = c.col + 1;
+        grid.appendChild(fix);
+    });
+    finishPoseeValidation(allCorrect);
 }
 
 // ============================================================
@@ -1182,7 +1437,9 @@ function renderSimplePosee() {
 function validatePosee() {
     if (poseeState.validated) return;
 
-    if (config.operation === 'multiplication') {
+    if (config.operation === 'division') {
+        validateDivisionPosee();
+    } else if (config.operation === 'multiplication') {
         validateMultiplicationPosee();
     } else {
         validateSimplePosee();
@@ -1290,15 +1547,24 @@ function validateSimplePosee() {
     }
 }
 
+// poseeSolutionText écrit le corrigé d'une posée, reste compris pour la
+// division (« 157 ÷ 6 = 26, reste 1 »), nombres à la française.
+function poseeSolutionText(a, b) {
+    const op = config.operation;
+    const head = `${formatNumber(a)} ${getOperatorSymbol()} ${formatNumber(b)} = `;
+    if (op === 'division') {
+        return head + `${formatNumber(Math.floor(a / b))}, reste ${formatNumber(a % b)}`;
+    }
+    const result = op === 'multiplication' ? a * b : op === 'subtraction' ? a - b : a + b;
+    return head + formatNumber(result);
+}
+
 function finishPoseeValidation(allCorrect) {
-    const a = poseeState.a;
-    const b = poseeState.b;
-    const op = getOperatorSymbol();
-    const result = config.operation === 'multiplication' ? a * b
-        : config.operation === 'subtraction' ? a - b : a + b;
+    const text = poseeSolutionText(poseeState.a, poseeState.b);
 
     poseeState.validated = true;
-    poseeState.history.push({ a, b, result, isCorrect: allCorrect });
+    poseeState.validatedAt = performance.now();
+    poseeState.history.push({ text, isCorrect: allCorrect });
 
     if (allCorrect) {
         poseeState.correctCount++;
@@ -1308,7 +1574,7 @@ function finishPoseeValidation(allCorrect) {
     } else {
         poseeState.wrongCount++;
         poseeEl.wrongCount.textContent = poseeState.wrongCount;
-        poseeEl.feedback.textContent = `La bonne r\u00e9ponse est ${a} ${op} ${b} = ${result}`;
+        poseeEl.feedback.textContent = `La bonne r\u00e9ponse est ${text}`;
         poseeEl.feedback.className = 'feedback wrong';
     }
 
@@ -1459,7 +1725,13 @@ function validateSubtractionCarries() {
     });
 }
 
+// « Suivant » prend la place de « Vérifier », au même endroit : le second tap
+// d'un double tap y tombait et la correction disparaissait avant d'avoir été
+// vue — pour la division, avec les pastilles des bons chiffres.
+const NEXT_GUARD_MS = 400;
+
 function nextPosee() {
+    if (performance.now() - poseeState.validatedAt < NEXT_GUARD_MS) return;
     generatePosee();
 }
 
@@ -1472,7 +1744,6 @@ poseeEl.btnStop.addEventListener('click', () => {
 
 function showPoseeResults() {
     const total = poseeState.correctCount + poseeState.wrongCount;
-    const op = getOperatorSymbol();
 
     poseeEl.statCorrect.textContent = poseeState.correctCount;
     poseeEl.statWrong.textContent = poseeState.wrongCount;
@@ -1498,7 +1769,7 @@ function showPoseeResults() {
         errors.forEach(e => {
             const span = document.createElement('span');
             span.className = 'error-item';
-            span.textContent = `${e.a} ${op} ${e.b} = ${e.result}`;
+            span.textContent = e.text;
             poseeEl.errorsList.appendChild(span);
         });
     } else {
