@@ -23,15 +23,15 @@
 
 ## Review Focus
 
-1. **Classe de la potence qui fuit** : après une division posée, une addition posée doit retrouver ses cases normales (la classe et les variables de la potence sont retirées). → test Tâche 4, étape 1 (`leak`).
-2. **Saisie de plusieurs caractères** (collage, double frappe) dans une case : seule la dernière frappe est gardée, un non-chiffre est effacé, comme dans les autres posées. → test Tâche 4 (`paste`).
-3. **Vérification d'une potence vide** : toutes les cases rouges avec leur bon chiffre, division comptée fausse, corrigé affiché. → test Tâche 4 (`empty`).
-4. **Rotation ou redimensionnement** sans nouveau rendu : les cases suivent la largeur. → test Tâche 5 (`resize`).
-5. **Lecteur d'écran et clavier** : l'ordre de tabulation suit l'ordre du calcul (ordre du DOM = ordre de saisie), et chaque case dit ce qu'elle attend (« quotient », « produit », « reste », « chiffre abaissé »). → test Tâche 4 (`a11y`).
+1. **Classe de la potence qui fuit** : après une division posée, une addition posée doit retrouver ses cases normales (la classe et les variables de la potence sont retirées). → test Task 4, étape 1 (`leak`).
+2. **Saisie de plusieurs caractères** (collage, double frappe) dans une case : seule la dernière frappe est gardée, un non-chiffre est effacé, comme dans les autres posées. → test Task 4 (`paste`).
+3. **Vérification d'une potence vide** : toutes les cases rouges avec leur bon chiffre, division comptée fausse, corrigé affiché. → test Task 4 (`empty`).
+4. **Rotation ou redimensionnement** sans nouveau rendu : les cases suivent la largeur. → test Task 5 (`resize`).
+5. **Lecteur d'écran et clavier** : l'ordre de tabulation suit l'ordre du calcul (ordre du DOM = ordre de saisie), et chaque case dit ce qu'elle attend (« quotient », « produit », « reste », « chiffre abaissé »). → test Task 4 (`a11y`).
 
 ---
 
-### Tâche 1 : la division rejoint les posées exigées par le serveur
+### Task 1: la division rejoint les posées exigées par le serveur
 
 **Files :**
 - Modify : `levels.go` (`poseeOps`, `validatePosee`)
@@ -87,7 +87,7 @@ Expected : aucune sortie de `gofmt` ni de `vet` ; `ok chronomaths`.
 
 - [ ] **Étape 5 : commit** `feat: la division rejoint les operations posees de levels.json`.
 
-### Tâche 2 : disposition et tirage d'une division posée (logique pure)
+### Task 2: disposition et tirage d'une division posée (logique pure)
 
 **Files :**
 - Modify : `static/app.js` (section « OPÉRATION POSÉE MODE »)
@@ -140,14 +140,14 @@ Expected : `{ok: true, failures: []}`.
 
 - [ ] **Étape 5 : commit** `feat: disposition et tirage des divisions posees`.
 
-### Tâche 3 : bouton, libellés et grisage des divisions posées
+### Task 3: bouton, libellés et grisage des divisions posées
 
 **Files :**
 - Modify : `static/app.js` (`updateModesScreen`)
 - Test : script navigateur `<scratchpad>/check-division-gating.js`
 
 **Interfaces :**
-- Consumes : `levelsData.posee.division` (Tâche 1).
+- Consumes : `levelsData.posee.division` (Task 1).
 - Produces : depuis ➗ Divisions, le bouton `#btn-posee` mène à `poseeDifficulty` avec les libellés de la division.
 
 - [ ] **Étape 1 : écrire le script de contrôle.** Pour chaque niveau, il sélectionne le niveau sur l'accueil, clique la carte ➗, puis vérifie :
@@ -167,7 +167,7 @@ Expected : `{ok: true, failures: []}`.
 
 - [ ] **Étape 5 : commit** `feat: bouton et grisage des divisions posees`.
 
-### Tâche 4 : rendu, saisie et vérification de la potence
+### Task 4: rendu, saisie et vérification de la potence
 
 **Files :**
 - Modify : `static/app.js` (`generatePosee`, `validatePosee`, `finishPoseeValidation`, `showPoseeResults`, nouvelles fonctions ci-dessous)
@@ -175,7 +175,7 @@ Expected : `{ok: true, failures: []}`.
 - Test : script navigateur `<scratchpad>/check-division-flow.js`
 
 **Interfaces :**
-- Consumes : `divisionLayout`, `drawDivisionPosee` (Tâche 2).
+- Consumes : `divisionLayout`, `drawDivisionPosee` (Task 2).
 - Produces :
   - `poseeState.layout`, posé par `generatePosee` en division ;
   - `renderDivisionPosee()` : grille `#posee-grid` avec la classe `posee-division` et `--posee-cols = layout.cols`, cases placées par `gridRow`/`gridColumn` ;
@@ -207,14 +207,14 @@ Expected : `{ok: true, failures: []}`.
 
 - [ ] **Étape 5 : commit** `feat: potence des divisions posees`.
 
-### Tâche 5 : potence sur écran étroit
+### Task 5: potence sur écran étroit
 
 **Files :**
 - Modify : `static/style.css` (`.posee-division` : taille des cases sur la largeur ; marges rendues sous 400 px)
 - Test : script navigateur `<scratchpad>/check-division-width.js`, exécuté après `resize_window`
 
 **Interfaces :**
-- Consumes : la grille `.posee-grid.posee-division` et `--posee-cols` (Tâche 4).
+- Consumes : la grille `.posee-grid.posee-division` et `--posee-cols` (Task 4).
 
 - [ ] **Étape 1 : écrire le script de contrôle.** Il rend la potence la plus large (9 999 ÷ 2, 9 colonnes), la moyenne la plus large (998 ÷ 2, 7 colonnes) et une facile (87 ÷ 4). Pour chacune, il mesure :
   - `document.documentElement.scrollWidth ≤ innerWidth` ;
@@ -239,7 +239,7 @@ Expected : `{ok: true, failures: []}`.
 
 - [ ] **Étape 5 : commit** `feat: potence lisible sur ecran etroit`.
 
-### Tâche 6 : documentation
+### Task 6: documentation
 
 **Files :**
 - Modify : `README.md` (fonctionnalités : posées en division dès le CM1, tableau des modes)
@@ -250,7 +250,7 @@ Expected : `{ok: true, failures: []}`.
   - Une case fausse affiche le bon chiffre.
   - L'ordre du DOM est l'ordre de saisie, ce qui fait de la tabulation l'ordre du calcul.
   - Les plages sont codées dans `generatePosee`, par précédent ; le contrôle « posée avant son opération » existe côté serveur.
-  - La taille des cases est en unités de conteneur, avec les mesures relevées à la Tâche 5. L'écart aux 44 px est assumé.
+  - La taille des cases est en unités de conteneur, avec les mesures relevées à la Task 5. L'écart aux 44 px est assumé.
   - La classe `posee-division` est retirée par les autres rendus.
 
 - [ ] **Étape 2 : mettre à jour `README.md`** : phrase des posées et tableau.
