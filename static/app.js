@@ -485,22 +485,18 @@ function updateModesScreen() {
     document.getElementById('modes-title-text').textContent = `${l.title} · ${levelName(config.level)}`;
     document.getElementById('modes-subtitle').textContent = l.subtitle;
 
-    // Posée section (hidden for division)
-    const showPosee = op !== 'division';
-    document.getElementById('posee-section').style.display = showPosee ? '' : 'none';
-
-    if (showPosee) {
-        const poseeLabels = {
-            multiplication: { title: 'Multiplications posées', desc: 'Apprends à poser les multiplications avec retenue', singular: 'Multiplication posée' },
-            addition: { title: 'Additions posées', desc: 'Apprends à poser les additions avec retenue', singular: 'Addition posée' },
-            subtraction: { title: 'Soustractions posées', desc: 'Apprends à poser les soustractions avec retenue', singular: 'Soustraction posée' }
-        };
-        const pl = poseeLabels[op];
-        document.getElementById('posee-btn-title').textContent = pl.title;
-        document.getElementById('posee-btn-desc').textContent = pl.desc;
-        document.getElementById('posee-diff-title').textContent = pl.singular;
-        document.getElementById('posee-screen-title').textContent = pl.singular;
-    }
+    // Section des posées, présente pour les quatre opérations
+    const poseeLabels = {
+        multiplication: { title: 'Multiplications posées', desc: 'Apprends à poser les multiplications avec retenue', singular: 'Multiplication posée' },
+        addition: { title: 'Additions posées', desc: 'Apprends à poser les additions avec retenue', singular: 'Addition posée' },
+        subtraction: { title: 'Soustractions posées', desc: 'Apprends à poser les soustractions avec retenue', singular: 'Soustraction posée' },
+        division: { title: 'Divisions posées', desc: 'Apprends à poser les divisions avec reste', singular: 'Division posée' }
+    };
+    const pl = poseeLabels[op];
+    document.getElementById('posee-btn-title').textContent = pl.title;
+    document.getElementById('posee-btn-desc').textContent = pl.desc;
+    document.getElementById('posee-diff-title').textContent = pl.singular;
+    document.getElementById('posee-screen-title').textContent = pl.singular;
 
     // Posée difficulty details
     const poseeDetails = {
@@ -518,6 +514,11 @@ function updateModesScreen() {
             easy: { details: '2 chiffres', example: 'ex: 74 − 28' },
             medium: { details: '3 chiffres', example: 'ex: 547 − 283' },
             hard: { details: '4 chiffres', example: 'ex: 5432 − 2876' }
+        },
+        division: {
+            easy: { details: '2 chiffres', example: 'ex: 87 ÷ 4' },
+            medium: { details: '3 chiffres', example: 'ex: 157 ÷ 6' },
+            hard: { details: '4 chiffres', example: `ex: ${formatNumber(7452)} ÷ 6` }
         }
     };
     // Une difficulté au-dessus du niveau est grisée « dès le CE2 » ; quand les
