@@ -142,9 +142,15 @@ func TestLevelsRejectsInvalidFiles(t *testing.T) {
 		{"aucune famille", func(m map[string]any) { path(m, "operations", "addition", "cp")["families"] = []any{} }, "no families"},
 		{"posée vers un niveau inconnu", func(m map[string]any) { path(m, "posee", "addition")["easy"] = "cm9" }, "posee"},
 		{"posée sans difficulté", func(m map[string]any) { delete(path(m, "posee", "addition"), "hard") }, "posee"},
-		{"posée en division", func(m map[string]any) {
-			path(m, "posee")["division"] = map[string]any{"easy": "cm1", "medium": "cm1", "hard": "cm1"}
-		}, "posee"},
+		{"posée inconnue", func(m map[string]any) {
+			path(m, "posee")["modulo"] = map[string]any{"easy": "cm1", "medium": "cm1", "hard": "cm1"}
+		}, "unknown operation"},
+		{"posée sans division", func(m map[string]any) { delete(path(m, "posee"), "division") }, "missing operation"},
+		// Au CE1 la carte ➗ est grisée : une posée de division ouverte au CE1
+		// serait inatteignable.
+		{"posée avant son opération", func(m map[string]any) {
+			path(m, "posee")["division"] = map[string]any{"easy": "ce1", "medium": "cm1", "hard": "cm2"}
+		}, "not available"},
 		// encoding/json associe les champs sans tenir compte de la casse : Go
 		// lirait « W » comme w, app.js non — les deux interpréteurs liraient
 		// alors deux tables différentes.
@@ -168,6 +174,17 @@ func TestLevelsRejectsInvalidFiles(t *testing.T) {
 				t.Fatalf("erreur = %q, attendu une mention de %q", err, c.want)
 			}
 		})
+	}
+}
+
+// TestPoseeEntryLevels épingle les niveaux d'entrée des divisions posées :
+// le programme ne fixe que le diviseur à un chiffre au CM1.
+func TestPoseeEntryLevels(t *testing.T) {
+	want := map[string]string{"easy": "cm1", "medium": "cm1", "hard": "cm2"}
+	for d, lvl := range want {
+		if got := levels.Posee["division"][d]; got != lvl {
+			t.Errorf("division posée %s : %q, attendu %q", d, got, lvl)
+		}
 	}
 }
 

@@ -182,6 +182,7 @@
   "posee": {
     "addition": {"easy": "cp", "medium": "ce1", "hard": "ce2"},
     "subtraction": {"easy": "ce1", "medium": "ce1", "hard": "ce2"},
-    "multiplication": {"easy": "ce2", "medium": "ce2", "hard": "cm1"}
+    "multiplication": {"easy": "ce2", "medium": "ce2", "hard": "cm1"},
+    "division": {"easy": "cm1", "medium": "cm1", "hard": "cm2"}
   }
 }

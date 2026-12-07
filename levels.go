@@ -32,7 +32,7 @@ const maxDrawTries = 100
 
 var levelOps = []string{"addition", "subtraction", "multiplication", "division"}
 
-var poseeOps = []string{"addition", "subtraction", "multiplication"}
+var poseeOps = []string{"addition", "subtraction", "multiplication", "division"}
 
 var poseeDiffs = []string{"easy", "medium", "hard"}
 
@@ -319,7 +319,7 @@ func (t *levelTable) validate() error {
 // validatePosee contrôle aussi la partie que seul le front lit : c'est le
 // serveur qui embarque le fichier, c'est donc lui qui le garde cohérent.
 func (t *levelTable) validatePosee() error {
-	// Les trois opérations sont exigées : app.js lit levelsData.posee[op] sans
+	// Les quatre opérations sont exigées : app.js lit levelsData.posee[op] sans
 	// garde, et un bloc absent lèverait une TypeError à chaque clic sur une
 	// carte d'opération.
 	for _, op := range poseeOps {
@@ -341,6 +341,11 @@ func (t *levelTable) validatePosee() error {
 			}
 			if !t.knownLevel(id) {
 				return fmt.Errorf("posee %s/%s: unknown level %q", op, d, id)
+			}
+			// Une posée ouverte avant son opération serait inatteignable : la
+			// carte de l'opération est grisée à ce niveau (÷ avant le CE2).
+			if !t.available(op, id) {
+				return fmt.Errorf("posee %s/%s: operation not available at %q", op, d, id)
 			}
 		}
 	}
