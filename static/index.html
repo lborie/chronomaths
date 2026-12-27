@@ -562,6 +562,61 @@
         </div>
     </div>
 
+    <!-- Dessins de la bataille navale, vus de dessus : proue à droite, 60 unités
+         par case (BS_SHIP_ART dans battleship.js). En ligne plutôt que dans un
+         fichier : ni entrée de precache, ni clignotement quand la grille est
+         reconstruite. -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <defs>
+            <!-- Porte-avions -->
+            <g id="bs-ship-carrier">
+                <path d="M8 13 L196 8 Q230 16 235 30 Q230 44 196 52 L8 47 Q4 30 8 13Z" fill="#4a5d78"/>
+                <path d="M14 17 L194 13 Q222 19 227 30 Q222 41 194 47 L14 43Z" fill="#7f93ad"/>
+                <path d="M22 38 L206 23" stroke="#fff" stroke-width="2.5" stroke-dasharray="11 7"/>
+                <path d="M96 8h42v11H96z" fill="#ff6b6b"/>
+                <path d="M106 3h20v11h-20z" fill="#fff"/>
+                <path d="M36 23.5h13l4 1.5-4 1.5h-13zM41 18h4l2 7-2 7h-4l1-7zM36 21.5h2.5l1 3.5-1 3.5H36zM72 36.5h13l4 1.5-4 1.5h-13zM77 31h4l2 7-2 7h-4l1-7zM72 34.5h2.5l1 3.5-1 3.5H72zM160 35.5h13l4 1.5-4 1.5h-13zM165 30h4l2 7-2 7h-4l1-7zM160 33.5h2.5l1 3.5-1 3.5H160z" fill="#feca57"/>
+            </g>
+            <!-- Croiseur -->
+            <g id="bs-ship-cruiser">
+                <path d="M8 17 Q4 30 8 43 L112 49 Q156 45 175 30 Q156 15 112 11Z" fill="#2f6f9f"/>
+                <path d="M14 21 Q11 30 14 39 L111 44 Q147 40 163 30 Q147 20 111 16Z" fill="#e9d3a8"/>
+                <path d="M52 20h44v20H52z" fill="#fff"/>
+                <path d="M60 24h16v12H60z" fill="#48dbfb"/>
+                <circle cx="87" cy="30" r="6" fill="#ff6b6b"/>
+                <path d="M118 27.5h27v5h-27zM15 27.5h20v5H15z" fill="#2d3436"/>
+                <circle cx="118" cy="30" r="9" fill="#576a7d"/>
+                <circle cx="37" cy="30" r="8" fill="#576a7d"/>
+            </g>
+            <!-- Sous-marin -->
+            <g id="bs-ship-submarine">
+                <path d="M20 12h9v36h-9z" fill="#d99a1c"/>
+                <path d="M5 20h5v20H5z" fill="#2d3436"/>
+                <path d="M10 27h10v6H10z" fill="#576a7d"/>
+                <path d="M18 30 Q22 15 62 14 L134 14 Q172 17 174 30 Q172 43 134 46 L62 46 Q22 45 18 30Z" fill="#f6b93b"/>
+                <path d="M40 23 Q60 18 132 19 Q154 20 162 26" stroke="#ffe08a" stroke-width="4" fill="none" stroke-linecap="round"/>
+                <path d="M118 8h10v44h-10z" fill="#d99a1c"/>
+                <ellipse cx="92" cy="30" rx="23" ry="11" fill="#d35400"/>
+                <ellipse cx="94" cy="30" rx="14" ry="6" fill="#ff9f43"/>
+                <circle cx="102" cy="30" r="3.5" fill="#2d3436"/>
+                <circle cx="148" cy="30" r="6" fill="#48dbfb"/>
+            </g>
+            <!-- Torpilleur -->
+            <g id="bs-ship-torpedo">
+                <path d="M7 16 Q4 30 7 44 L66 47 Q100 43 115 30 Q100 17 66 13Z" fill="#d63d4a"/>
+                <path d="M12 20 Q10 30 12 40 L65 42 Q92 39 104 30 Q92 21 65 18Z" fill="#fff"/>
+                <path d="M34 22h28q6 8 0 16H34z" fill="#ff6b6b"/>
+                <path d="M52 24h9q4 6 0 12h-9z" fill="#48dbfb"/>
+                <path d="M14 23h17v5H14zM14 32h17v5H14z" fill="#2ed573"/>
+                <circle cx="80" cy="30" r="5" fill="#576a7d"/>
+            </g>
+            <g id="bs-flame-art" transform="scale(1.6) translate(-75.5 -38)">
+                <path d="M94 71l-9-10q-4-8 4-15 1 5 5 6 0-9 9-13-1 7 5 11 6 6 1 14-4 8-15 7z" fill="#ff4757" stroke="#fff" stroke-width="2.5"/>
+                <path d="M95 67q-6-4-1-11 1 4 4 4 3 5-3 7z" fill="#feca57"/>
+            </g>
+        </defs>
+    </svg>
+
     <script src="app.js"></script>
     <script src="games.js"></script>
     <script src="/battleship.js"></script>

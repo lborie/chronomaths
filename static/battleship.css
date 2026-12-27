@@ -47,8 +47,12 @@
     margin-bottom: 0.25rem;
 }
 
-/* 9 colonnes : la gouttière des numéros de ligne, puis les 8 cases. */
+/* 9 colonnes : la gouttière des numéros de ligne, puis les 8 cases.
+   position: relative, ici et sur .bs-minimap : la grille est le bloc conteneur
+   des calques (bateaux, flammes, 💥), sinon ce serait .bs-container, à cause de
+   son backdrop-filter. */
 .bs-grid {
+    position: relative;
     display: grid;
     grid-template-columns: auto repeat(8, 1fr);
     gap: 3px;
@@ -156,6 +160,7 @@
 }
 
 .bs-minimap {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(8, 1fr);
     gap: 2px;
@@ -173,6 +178,22 @@
 .bs-mini-hit  { background: var(--bs-hit); }
 .bs-mini-sunk { background: var(--bs-sunk); }
 .bs-mini-miss { background: var(--bs-miss); }
+
+/* Calques posés par bsOverlay. Absolus, ils se calent sur leur grid-area sans
+   déplacer les cases, et laissent passer les taps. Du bas vers le haut : cases,
+   bateau (1), flamme (2), explosion (3 et 4). */
+.bs-ship,
+.bs-flame,
+.bs-boom {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.bs-ship  { z-index: 1; }
+.bs-flame { z-index: 2; }
 
 .bs-actions {
     margin-top: 1rem;
@@ -249,50 +270,34 @@
 }
 
 /* ============================================================
-   NAUFRAGE — l'emoji porte l'effet, la case n'est que le socle
-   Trois crans monotones, pour qu'ils s'apprennent sans explication :
-     raté   = rien de plus qu'avant, le seul sursaut de la case
-     touché = 💥 sobre, qui tient dans la case
-     coulé  = 💥 qui déborde franchement + ☠️
+   NAUFRAGE — l'emoji porte l'effet, dans un calque au-dessus des bateaux
+   Deux crans seulement, pour qu'ils s'apprennent sans explication :
+     raté, touché = le seul sursaut de la case
+     coulé        = 💥 qui déborde franchement + ☠️
    Aucun emoji nouveau n'entre dans l'appli : 💥 vient de l'écran de jonction,
    ☠️ de l'annonce « ☠️ Tu as coulé le Torpilleur ! » que bsAnnounceSunk pose au
    même instant. La case voit donc le symbole que la ligne de statut écrit.
    ============================================================ */
 
-/* Socle, posé sur les deux grilles. Il garde le sursaut d'avant à l'identique et
-   ajoute le contexte dont la couche emoji a besoin.
-
-   position: relative n'est PAS cosmétique. `.bs-container` porte un
-   backdrop-filter, ce qui en fait le bloc conteneur des descendants absolus :
-   mesuré, sans cette ligne le pseudo-élément atterrit au centre du conteneur et
-   non sur sa case. Le retirer « parce que ça ne sert à rien » casse tout l'effet
-   sans lever la moindre erreur.
-
-   z-index fait passer la case au-dessus de ses voisines, qui sont en static :
-   sans lui, l'emoji qui déborde passerait SOUS les cases suivantes dans l'ordre
-   du DOM.
-
-   container-type: size est ce qui dimensionne l'emoji, et c'est LE piège du
-   sujet. Le font-size d'une case ne suit pas sa largeur : mesuré, une case de la
-   grille de tir est un <button> à 13,33 px de police — les boutons n'héritent pas
-   de celle de la page — là où une case de mini-carte est un <div> à 16 px. Un
-   `em` donnerait donc deux tailles différentes sur les deux grilles, et aucune
-   des deux ne bougerait entre un écran de 320 px et un desktop. Les unités de
-   conteneur mesurent l'emoji sur LA CASE : un seul nombre vaut de la case de
-   46,5 px du desktop à celle de 14,96 px de la mini-carte, sans media query.
-   Mesuré : la mise en page ne bouge pas (grille toujours à 420 px, case toujours
-   à 46,5 px) et rien ne rogne — `contain: size` ne clippe pas, seul
-   `contain: paint` le ferait. */
+/* Le sursaut de la case, posé sur les deux grilles. Aucun z-index : la case doit
+   rester SOUS le bateau, dont elle masquerait sinon la tranche. */
 .bs-cell-boom {
-    position: relative;
-    z-index: 2;
-    container-type: size;
     animation: bsBoom 0.4s ease-out;
 }
 
-/* La couche emoji. Aucune de ces déclarations ne pose `content` : sans content,
-   aucune boîte de pseudo-élément n'est générée, donc un RATÉ — qui ne reçoit que
-   la classe de socle — garde exactement le rendu d'avant.
+/* Le calque de l'emoji, posé sur la case par bsOverlay, au-dessus des bateaux.
+
+   container-type: size est ce qui dimensionne l'emoji. Les unités de conteneur le
+   mesurent sur LA CASE : un seul nombre vaut de la case de 46,5 px du desktop à
+   celle de 14,96 px de la mini-carte, sans media query, là où un `em` suivrait
+   une police qui ne dépend pas de la taille de la case. `contain: size` ne rogne
+   pas l'emoji qui déborde, seul `contain: paint` le ferait. */
+.bs-boom {
+    z-index: 3;
+    container-type: size;
+}
+
+/* La couche emoji. Un RATÉ n'a pas de calque, donc pas d'emoji.
 
    opacity: 0 est l'état de REPOS, et c'est là que tient toute la sûreté du
    dispositif. Une animation sans `animation-fill-mode` revient à son état de base
@@ -307,8 +312,8 @@
 
    pointer-events: none est fonctionnel : le glyphe déborde sur des cases
    VOISINES qui, elles, sont cliquables. */
-.bs-cell-boom::before,
-.bs-cell-boom::after {
+.bs-boom::before,
+.bs-boom::after {
     position: absolute;
     left: 50%;
     top: 50%;
@@ -337,9 +342,9 @@
    Le touché reste donc distingué du raté par la COULEUR de la case, comme avant,
    et l'emoji est réservé au seul événement que l'utilisateur voulait marquer. */
 
-/* La case d'impact passe au-dessus des cases de l'onde, qui restent à 2. */
+/* L'impact passe au-dessus de l'onde, qui reste à 3. */
 .bs-boom-sunk {
-    z-index: 3;
+    z-index: 4;
 }
 
 /* .bs-boom-wave ne porte QUE l'explosion : c'est ce qui interdit
@@ -393,7 +398,7 @@
    saute au 100 % puis revient à la base — et les deux sont l'état de repos.
    ------------------------------------------------------------ */
 
-/* INCHANGÉ — le sursaut de la case, socle des trois crans. */
+/* Le sursaut de la case, commun à tous les tirs. */
 @keyframes bsBoom {
     0%   { transform: scale(1); }
     45%  { transform: scale(1.35); }

@@ -3,7 +3,9 @@ package main
 import (
 	"encoding/json"
 	"reflect"
+	"regexp"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -991,4 +993,26 @@ func TestBsIgnoresUnreadableAndUnknownActions(t *testing.T) {
 
 	expectNoEvent(t, p0)
 	expectNoEvent(t, p1)
+}
+
+// Le front associe chaque nom de bateau à un dessin de index.html. Un bateau
+// ajouté ou renommé dans bsFleetSpec sans son dessin s'afficherait en carrés
+// pleins, sans la moindre erreur.
+func TestBsFleetHasArt(t *testing.T) {
+	read := func(name string) string {
+		raw, err := staticFiles.ReadFile("static/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	js, html := read("battleship.js"), read("index.html")
+	for _, spec := range bsFleetSpec {
+		m := regexp.MustCompile(`'` + regexp.QuoteMeta(spec.Name) + `': '([a-z-]+)'`).FindStringSubmatch(js)
+		if m == nil {
+			t.Errorf("%s n'a pas de dessin dans BS_SHIP_ART", spec.Name)
+		} else if !strings.Contains(html, `id="`+m[1]+`"`) {
+			t.Errorf("le dessin %q de %s est absent de index.html", m[1], spec.Name)
+		}
+	}
 }
