@@ -3,7 +3,9 @@ package main
 import (
 	"encoding/json"
 	"reflect"
+	"regexp"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -848,6 +850,48 @@ func TestBsSinkKeepsTurnAndNamesTheShip(t *testing.T) {
 	}
 }
 
+// Les cases touchées d'un bateau COULÉ portent son nom : deux bateaux peuvent se
+// toucher, le client ne saurait donc pas lesquelles forment l'épave à dessiner.
+//
+// Ce test est le vrai filet du champ : le balayage de assertEnemyViewIsClean ne
+// voit que des cases, il laisserait passer le NOM d'un bateau encore à flot posé
+// sur une simple touche — « tu as touché le Croiseur », ce que le jeu ne dit pas.
+func TestBsEnemyHitsNameOnlySunkShips(t *testing.T) {
+	p0, p1, r, s, idx := bsReachBattle(t)
+	shooter := []*Player{p0, p1}[idx]
+	// Croiseur et Torpilleur collés, colonnes 0 et 1 communes.
+	s.Sides[1-idx].Fleet = []bsShip{
+		{Name: "Croiseur", Cells: []bsCell{{2, 0}, {2, 1}, {2, 2}}},
+		{Name: "Torpilleur", Cells: []bsCell{{3, 0}, {3, 1}}},
+	}
+
+	// fire tire et retourne enemy.hits tel qu'il est PARTI sur le fil.
+	fire := func(c bsCell) map[bsCell]string {
+		act(t, r, shooter, map[string]any{"type": "fire", "row": c.Row, "col": c.Col})
+		raws := [2][]byte{expectEvent(t, p0, "bsState"), expectEvent(t, p1, "bsState")}
+		enemy := bsStateOf(t, raws[idx])["enemy"].(map[string]any)
+		got := map[bsCell]string{}
+		for _, h := range enemy["hits"].([]any) {
+			bsAssertKeys(t, "enemy.hits", "une touche", h, []string{"col", "row", "sunk"})
+			hit := h.(map[string]any)
+			name, _ := hit["sunk"].(string)
+			got[bsCell{Row: int(hit["row"].(float64)), Col: int(hit["col"].(float64))}] = name
+		}
+		return got
+	}
+
+	fire(bsCell{3, 0})
+	fire(bsCell{2, 0})
+	if got, want := fire(bsCell{2, 1}), (map[bsCell]string{{3, 0}: "", {2, 0}: "", {2, 1}: ""}); !reflect.DeepEqual(got, want) {
+		t.Fatalf("aucun bateau coulé : touches = %v, attendu %v", got, want)
+	}
+	if got, want := fire(bsCell{2, 2}), (map[bsCell]string{
+		{3, 0}: "", {2, 0}: "Croiseur", {2, 1}: "Croiseur", {2, 2}: "Croiseur",
+	}); !reflect.DeepEqual(got, want) {
+		t.Fatalf("Croiseur coulé : touches = %v, attendu %v", got, want)
+	}
+}
+
 func TestBsWinWhenWholeFleetSunk(t *testing.T) {
 	p0, p1, r, s, idx := bsReachBattle(t)
 	players := []*Player{p0, p1}
@@ -949,4 +993,26 @@ func TestBsIgnoresUnreadableAndUnknownActions(t *testing.T) {
 
 	expectNoEvent(t, p0)
 	expectNoEvent(t, p1)
+}
+
+// Le front associe chaque nom de bateau à un dessin de index.html. Un bateau
+// ajouté ou renommé dans bsFleetSpec sans son dessin s'afficherait en carrés
+// pleins, sans la moindre erreur.
+func TestBsFleetHasArt(t *testing.T) {
+	read := func(name string) string {
+		raw, err := staticFiles.ReadFile("static/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	js, html := read("battleship.js"), read("index.html")
+	for _, spec := range bsFleetSpec {
+		m := regexp.MustCompile(`'` + regexp.QuoteMeta(spec.Name) + `': '([a-z-]+)'`).FindStringSubmatch(js)
+		if m == nil {
+			t.Errorf("%s n'a pas de dessin dans BS_SHIP_ART", spec.Name)
+		} else if !strings.Contains(html, `id="`+m[1]+`"`) {
+			t.Errorf("le dessin %q de %s est absent de index.html", m[1], spec.Name)
+		}
+	}
 }

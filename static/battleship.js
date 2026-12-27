@@ -9,6 +9,16 @@ screens.battleship = document.getElementById('screen-battleship');
 const BS_SIZE = 8;
 const BS_COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
+// Dessin de chaque bateau, par son nom serveur (bsFleetSpec) : id d'un <g> de
+// index.html. Un nom absent d'ici garde l'ancien carré plein.
+const BS_SHIP_ART = {
+    'Porte-avions': 'bs-ship-carrier',
+    'Croiseur': 'bs-ship-cruiser',
+    'Sous-marin': 'bs-ship-submarine',
+    'Torpilleur': 'bs-ship-torpedo'
+};
+const BS_UNIT = 60; // unités de dessin par case
+
 const bsEl = {
     score: document.getElementById('bs-score'),
     status: document.getElementById('bs-status'),
@@ -92,6 +102,7 @@ function renderBsSnapshot(state) {
         bsEl.minimap.appendChild(bsBuildMinimap(state));
         bsEl.minimapTitle.textContent = bsMinimapTitleText(state);
     }
+    bsDrawFleets(state, placement);
 
     bsEl.shuffle.style.display = placement && !locked ? 'block' : 'none';
     bsEl.ready.style.display = placement && !locked ? 'block' : 'none';
@@ -154,7 +165,8 @@ function bsBuildGrid(state, placement) {
 
     const myShipCells = bsShipCellMap(state);
     // Mes tirs sur l'adversaire : c'est tout ce que je sais de sa grille.
-    const myHits = bsCellSet(state.enemy.hits);
+    // La valeur est le nom du bateau coulé, '' tant qu'il flotte.
+    const myHits = new Map((state.enemy.hits || []).map((h) => [bsKeyOf(h), h.sunk]));
     const myMisses = bsCellSet(state.enemy.misses);
 
     for (let row = 0; row < BS_SIZE; row++) {
@@ -167,7 +179,7 @@ function bsBuildGrid(state, placement) {
                 cell = document.createElement('div');
                 cell.className = 'bs-cell';
                 const ship = myShipCells.get(key);
-                if (ship) cell.classList.add(ship.sunk ? 'bs-cell-sunk' : 'bs-cell-ship');
+                if (ship && !BS_SHIP_ART[ship.name]) cell.classList.add('bs-cell-ship');
             } else {
                 // Grille de tir : un bouton par case, verrouillé par le DOM.
                 cell = document.createElement('button');
@@ -175,7 +187,7 @@ function bsBuildGrid(state, placement) {
                 cell.dataset.row = String(row);
                 cell.dataset.col = String(col);
                 cell.setAttribute('aria-label', bsCellLabel(row, col));
-                if (myHits.has(key)) cell.classList.add('bs-cell-hit');
+                if (myHits.has(key)) cell.classList.add(myHits.get(key) ? 'bs-cell-sunk' : 'bs-cell-hit');
                 else if (myMisses.has(key)) cell.classList.add('bs-cell-miss');
                 if (bsAimed && bsAimed.row === row && bsAimed.col === col) {
                     cell.classList.add('bs-cell-aimed');
@@ -213,12 +225,81 @@ function bsBuildMinimap(state) {
             cell.className = 'bs-mini-cell';
             const ship = shipCells.get(key);
             if (hits.has(key)) cell.classList.add(ship && ship.sunk ? 'bs-mini-sunk' : 'bs-mini-hit');
-            else if (ship) cell.classList.add('bs-mini-ship');
+            else if (ship && !BS_SHIP_ART[ship.name]) cell.classList.add('bs-mini-ship');
             else if (misses.has(key)) cell.classList.add('bs-mini-miss');
             frag.appendChild(cell);
         }
     }
     return frag;
+}
+
+// bsOverlay pose un élément PAR-DESSUS les cases données (alignées, de la
+// première à la dernière). Il est en position: absolute et placé par grid-area :
+// un enfant absolu d'une grille se cale sur cette zone sans participer au
+// placement automatique, donc sans décaler les 64 cases. La grande grille a une
+// ligne et une colonne d'en-têtes, la mini-carte n'en a pas.
+function bsOverlay(grid, el, cells) {
+    const offset = grid === bsEl.grid ? 2 : 1;
+    const first = cells[0];
+    const last = cells[cells.length - 1];
+    el.style.gridArea = [first.row + offset, first.col + offset,
+        last.row + offset + 1, last.col + offset + 1].join(' / ');
+    grid.appendChild(el);
+}
+
+// bsArt instancie un dessin de index.html, cols × rows cases. Un bateau vertical
+// est tourné DANS son SVG, proue en bas : la boîte garde ainsi la forme de ses
+// cases, ce qu'une rotation CSS ne ferait pas.
+function bsArt(id, className, cols, rows) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${cols * BS_UNIT} ${rows * BS_UNIT}`);
+    svg.setAttribute('class', className);
+    const use = document.createElementNS(ns, 'use');
+    use.setAttribute('href', '#' + id);
+    if (rows > cols) use.setAttribute('transform', `translate(${BS_UNIT} 0) rotate(90)`);
+    svg.appendChild(use);
+    return svg;
+}
+
+// status complète le nom pour les lecteurs d'écran : c'est le seul endroit où la
+// mini-carte leur dit l'état d'un bateau.
+function bsDrawShip(grid, name, cells, status) {
+    if (!BS_SHIP_ART[name]) return;
+    const vertical = cells.length > 1 && cells[0].col === cells[1].col;
+    const svg = bsArt(BS_SHIP_ART[name], 'bs-ship', vertical ? 1 : cells.length, vertical ? cells.length : 1);
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', status ? `${name}, ${status}` : name);
+    bsOverlay(grid, svg, cells);
+}
+
+// bsDrawFleets dessine tout ce que je SAIS des deux flottes : la mienne, et de
+// l'adversaire ses seules épaves. Un bateau adverse encore à flot n'est jamais
+// esquissé, même touché : le serveur ne dit ni lequel c'est ni son sens.
+function bsDrawFleets(state, placement) {
+    const mine = placement ? bsEl.grid : bsEl.minimap;
+    const hits = bsCellSet(state.you.hits);
+    for (const ship of state.you.ships || []) {
+        const damaged = ship.cells.filter((c) => hits.has(bsKeyOf(c)));
+        bsDrawShip(mine, ship.name, ship.cells, ship.sunk ? 'coulé'
+            : damaged.length ? `touché ${damaged.length} fois` : '');
+        // La case touchée est rouge SOUS le bateau, qui la couvre presque : la
+        // flamme redit la touche par-dessus. Une épave se lit à son fond sombre.
+        if (ship.sunk) continue;
+        for (const c of damaged) {
+            const flame = bsArt('bs-flame-art', 'bs-flame', 1, 1);
+            flame.setAttribute('aria-hidden', 'true'); // déjà dit par le bateau
+            bsOverlay(mine, flame, [c]);
+        }
+    }
+
+    // enemy.hits est trié ligne par ligne, les cases d'une épave y sont donc dans
+    // l'ordre attendu par bsOverlay.
+    const wrecks = new Map();
+    for (const h of state.enemy.hits || []) {
+        if (h.sunk) wrecks.set(h.sunk, [...(wrecks.get(h.sunk) || []), h]);
+    }
+    for (const [name, cells] of wrecks) bsDrawShip(bsEl.grid, name, cells, 'coulé');
 }
 
 // bsAim est le « viser » de « viser puis confirmer ». Les cases font ~35 px sur
@@ -260,7 +341,7 @@ function bsRestoreFocus() {
     if (!cells.length) return; // phase placement : la grille n'a aucun bouton
 
     // Les 64 boutons sont en ordre ligne par ligne, comme les cases de la
-    // minimap indexées par bsAnimateShot.
+    // minimap indexées par bsAddBoom.
     const start = bsFocusCell.row * BS_SIZE + bsFocusCell.col;
     for (let i = 0; i < cells.length; i++) {
         const cell = cells[(start + i) % cells.length];
@@ -396,16 +477,13 @@ function bsMySunkShipAt(state, shot) {
 // l'animation de l'ensemble.
 //
 // Elle reçoit l'ÉTAT COMPLET et non le seul shot, parce que la mini-carte a
-// besoin de state.you.ships pour connaître les cases de mon bateau. D'où
-// l'asymétrie assumée entre les deux grilles : sur la grille de tir le protocole
-// ne dit rien de la flotte adverse — et rien ne lui est ajouté — donc on ne
-// connaît que la case tirée, et l'effet ne porte que sur elle et sur ce qui
-// déborde d'elle. Sur ma mini-carte je connais toute la coque, l'onde peut donc
-// la parcourir.
+// besoin de state.you.ships pour connaître les cases de mon bateau. L'onde ne
+// parcourt que MA coque : sur la grille de tir, l'épave apparaît au même instant
+// et l'explosion ne porte que sur l'impact.
 function bsAnimateShot(state) {
     const shot = state.lastShot;
     const sunk = shot.result === 'sunk';
-    // Deux crans seulement : un raté comme un touché ne reçoivent que le socle,
+    // Deux crans seulement : un raté comme un touché n'ont que le sursaut,
     // soit exactement le rendu d'avant, et l'emoji est réservé au coulage. Un cran
     // intermédiaire pour le touché a été essayé puis retiré — voir la raison,
     // mesurée, dans battleship.css : une étincelle qui reste dans la case tombe
@@ -413,15 +491,11 @@ function bsAnimateShot(state) {
     const level = sunk ? 'bs-boom-sunk' : '';
 
     if (shot.by === bsOnline.seat) {
-        bsAddBoom(bsEl.grid.querySelector(
-            `.bs-cell-target[data-row="${shot.row}"][data-col="${shot.col}"]`), level);
+        bsAddBoom(bsEl.grid, shot, level);
         return;
     }
 
-    // Les 64 divs de la mini-carte sont en ordre ligne par ligne, comme les
-    // boutons indexés par bsRestoreFocus.
-    const minis = bsEl.minimap.querySelectorAll('.bs-mini-cell');
-    bsAddBoom(minis[shot.row * BS_SIZE + shot.col], level, sunk ? 'bs-boom-mine' : '');
+    bsAddBoom(bsEl.minimap, shot, level, sunk ? 'bs-boom-mine' : '');
     if (!sunk) return;
 
     // Le rang est la DISTANCE à l'impact et non l'index de tri : un bateau touché
@@ -433,15 +507,26 @@ function bsAnimateShot(state) {
     const ship = bsMySunkShipAt(state, shot);
     for (const c of (ship ? ship.cells : [])) {
         const rank = Math.abs(c.row - shot.row) + Math.abs(c.col - shot.col);
-        if (rank) bsAddBoom(minis[c.row * BS_SIZE + c.col], 'bs-boom-wave', 'bs-wave-' + rank);
+        if (rank) bsAddBoom(bsEl.minimap, c, 'bs-boom-wave', 'bs-wave-' + rank);
     }
 }
 
-// bsAddBoom pose le socle et les niveaux sur une case, si elle existe. Le filtre
-// n'est pas cosmétique : classList.add('') lève une SyntaxError, et le niveau est
-// la chaîne vide sur un raté.
-function bsAddBoom(cell, ...classes) {
-    if (cell) cell.classList.add('bs-cell-boom', ...classes.filter(Boolean));
+// bsAddBoom fait sursauter une case et, s'il y a un niveau, pose l'emoji dans un
+// calque au-dessus d'elle. L'emoji ne peut pas vivre sur la case : il faudrait la
+// monter au-dessus du bateau, dont elle masquerait la tranche jusqu'au snapshot
+// suivant. Un raté n'a pas de niveau, donc pas de calque : le seul sursaut.
+function bsAddBoom(grid, at, ...levels) {
+    // Les 64 cases des deux grilles sont en ordre ligne par ligne, comme les
+    // boutons indexés par bsRestoreFocus.
+    const cells = grid.querySelectorAll('.bs-cell-target, .bs-mini-cell');
+    const cell = cells[at.row * BS_SIZE + at.col];
+    if (!cell) return;
+    cell.classList.add('bs-cell-boom');
+    const classes = levels.filter(Boolean);
+    if (!classes.length) return;
+    const boom = document.createElement('div');
+    boom.className = ['bs-boom', ...classes].join(' ');
+    bsOverlay(grid, boom, [at]);
 }
 
 // bsAnnounceSunk annonce, dans le créneau de #bs-rematch-status, le nom du
