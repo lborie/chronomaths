@@ -53,7 +53,7 @@ Le mode **🏁 Multi joueur** oppose deux joueurs, chacun sur son écran : on sa
 
 Une section détente, accessible depuis l'accueil via le bouton **🎮 Jeux**.
 
-**Dans les jeux en ligne, on peut s'envoyer des réactions** : 😂 😱 😡 👏 🐟. Un tap, et l'emoji surgit en grand sur l'écran de l'autre, avec ton prénom. On peut réagir à tout moment de la partie, une fois par seconde au plus. Ces cinq-là seulement : il n'y a pas de texte libre.
+**Dans les jeux en ligne, on peut s'envoyer des réactions** : 😂 😱 😡 👏 🐟. Un tap, et l'emoji surgit en grand sur l'écran de l'autre, avec ton prénom. On peut réagir à tout moment de la partie, une fois toutes les 3 secondes au plus : l'emoji ne cache donc jamais le plateau longtemps. Ces cinq-là seulement : il n'y a pas de texte libre.
 
 #### Puissance 4
 

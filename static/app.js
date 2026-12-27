@@ -1895,9 +1895,11 @@ const REACTIONS = [
     ['👏', 'Bravo'],
     ['🐟', 'Poisson']
 ];
-// Une réaction par seconde : assez pour se chamailler, pas pour mitrailler.
-const REACT_GAP_MS = 1000;
-const REACTION_MS = 1800;
+// Le délai entre deux envois est le double de l'affichage : plus court que lui, une
+// adversaire qui tape sans arrêt garderait l'emoji en permanence sur le plateau de
+// l'autre, qui n'a aucun moyen de le couper.
+const REACTION_MS = 1500;
+const REACT_GAP_MS = 2 * REACTION_MS;
 const reactionBars = document.querySelectorAll('.reactions');
 const reactionEl = document.getElementById('reaction');
 const reaction = { from: '', timer: 0, sentAt: -REACT_GAP_MS };
