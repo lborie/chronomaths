@@ -1877,6 +1877,87 @@ function sessionClose() {
         session.eventSource = null;
     }
     session.playerId = null;
+    closeReactions();
+}
+
+// ============================================================
+// RÉACTIONS EMOJI (communes aux jeux en ligne)
+// Un jeu les propose avec une <div class="reactions" hidden> dans son écran,
+// openReactions() à l'event "start" et showReaction sur l'event "reaction".
+// sessionClose() les referme : elles ne vivent que le temps d'une partie.
+// ============================================================
+
+// Même liste, même ordre que reactions (reactions.go) : le serveur refuse le reste.
+const REACTIONS = [
+    ['😂', 'Rire'],
+    ['😱', 'Oh non !'],
+    ['😡', 'Grrr'],
+    ['👏', 'Bravo'],
+    ['🐟', 'Poisson']
+];
+// Une réaction par seconde : assez pour se chamailler, pas pour mitrailler.
+const REACT_GAP_MS = 1000;
+const REACTION_MS = 1800;
+const reactionBars = document.querySelectorAll('.reactions');
+const reactionEl = document.getElementById('reaction');
+const reaction = { from: '', timer: 0, sentAt: -REACT_GAP_MS };
+
+reactionBars.forEach((bar) => {
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', 'Envoyer une réaction');
+    REACTIONS.forEach(([emoji, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'react-btn';
+        btn.textContent = emoji;
+        btn.setAttribute('aria-label', `Envoyer : ${label}`);
+        btn.addEventListener('click', () => sendReaction(bar, btn, emoji));
+        bar.appendChild(btn);
+    });
+});
+
+// Pendant l'attente, les boutons sont atténués et non désactivés : cela ferait
+// perdre le focus clavier au bouton qu'on vient d'actionner.
+function sendReaction(bar, btn, emoji) {
+    if (performance.now() - reaction.sentAt < REACT_GAP_MS) return;
+    reaction.sentAt = performance.now();
+    sessionSend({ type: 'react', emoji });
+    bar.classList.add('reactions-sent');
+    btn.classList.add('react-sent');
+    setTimeout(() => {
+        bar.classList.remove('reactions-sent');
+        btn.classList.remove('react-sent');
+    }, REACT_GAP_MS);
+}
+
+function openReactions(opponentName) {
+    reaction.from = opponentName;
+    reactionBars.forEach((bar) => { bar.hidden = false; });
+}
+
+function closeReactions() {
+    hideReaction();
+    reactionBars.forEach((bar) => { bar.hidden = true; });
+}
+
+// showReaction fait surgir la réaction de l'adversaire. La durée vient d'un
+// minuteur et non de la fin de l'animation : avec les animations réduites, celle-ci
+// se termine aussitôt et l'emoji ne se verrait pas.
+function showReaction({ emoji }) {
+    hideReaction();
+    const face = document.createElement('span');
+    face.className = 'reaction-face';
+    face.textContent = emoji;
+    const from = document.createElement('span');
+    from.className = 'reaction-from';
+    from.textContent = reaction.from;
+    reactionEl.append(face, from);
+    reaction.timer = setTimeout(hideReaction, REACTION_MS);
+}
+
+function hideReaction() {
+    clearTimeout(reaction.timer);
+    reactionEl.replaceChildren();
 }
 
 // Les écrans en ligne ferment la session quand on les quitte (y compris via

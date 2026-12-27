@@ -375,10 +375,12 @@ function joinConnect4Online(name) {
             start: (msg) => {
                 c4Online.color = msg.color;
                 c4Online.opponentName = msg.opponent;
+                openReactions(msg.opponent);
                 showScreen('connect4');
                 applyC4State(msg.state, false);
             },
             c4State: (msg) => applyC4State(msg.state, true),
+            reaction: showReaction,
             opponentLeft: () => showC4Lost('🚪 Adversaire déconnecté')
         },
         onLost: () => showC4Lost('⚠️ Connexion perdue'),

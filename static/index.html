@@ -520,6 +520,8 @@
 
                 <div id="c4-board" class="c4-board"></div>
 
+                <div class="reactions" hidden></div>
+
                 <div class="c4-actions">
                     <button id="btn-c4-replay" class="play-again-btn">
                         <span>🔄</span> <span id="c4-replay-label">Nouvelle partie</span>
@@ -549,14 +551,7 @@
                     <div id="bs-minimap" class="bs-minimap"></div>
                 </div>
 
-                <!-- Réactions : la liste acceptée par le serveur est bsReactions -->
-                <div id="bs-reactions" class="bs-reactions" role="group" aria-label="Envoyer une réaction">
-                    <button type="button" class="bs-react-btn" data-reaction="😂" aria-label="Envoyer : Rire">😂</button>
-                    <button type="button" class="bs-react-btn" data-reaction="😱" aria-label="Envoyer : Oh non !">😱</button>
-                    <button type="button" class="bs-react-btn" data-reaction="😡" aria-label="Envoyer : Grrr">😡</button>
-                    <button type="button" class="bs-react-btn" data-reaction="👏" aria-label="Envoyer : Bravo">👏</button>
-                    <button type="button" class="bs-react-btn" data-reaction="🐟" aria-label="Envoyer : Poisson">🐟</button>
-                </div>
+                <div class="reactions" hidden></div>
 
                 <div class="bs-actions">
                     <button id="btn-bs-shuffle" class="bs-shuffle-btn">🎲 Mélanger</button>
@@ -568,12 +563,12 @@
                     <button id="btn-bs-back" class="back-btn">← Retour</button>
                 </div>
             </div>
-
-            <!-- Réaction reçue. Hors de .bs-container, dont le backdrop-filter en
-                 ferait le repère d'un élément fixe : elle doit surgir à l'écran, même
-                 quand la page a défilé. -->
-            <div id="bs-reaction" class="bs-reaction" aria-live="polite"></div>
         </div>
+
+        <!-- Réaction reçue d'une adversaire. Hors des cartes de jeu, dont le
+             backdrop-filter ferait le repère d'un élément fixe : elle doit surgir à
+             l'écran, même quand la page a défilé. -->
+        <div id="reaction" class="reaction" aria-live="polite"></div>
     </div>
 
     <!-- Dessins de la bataille navale, vus de dessus : proue à droite, 60 unités

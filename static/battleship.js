@@ -34,9 +34,7 @@ const bsEl = {
     replay: document.getElementById('btn-bs-replay'),
     replayLabel: document.getElementById('bs-replay-label'),
     rematchStatus: document.getElementById('bs-rematch-status'),
-    back: document.getElementById('btn-bs-back'),
-    reactions: document.getElementById('bs-reactions'),
-    reaction: document.getElementById('bs-reaction')
+    back: document.getElementById('btn-bs-back')
 };
 
 // bsFocusCell est en portée MODULE et non locale au rendu : la grille est
@@ -415,12 +413,12 @@ function joinBattleshipOnline(name) {
             start: (msg) => {
                 bsOnline.seat = msg.seat;
                 bsOnline.opponentName = msg.opponent;
-                bsEl.reactions.style.display = '';
+                openReactions(msg.opponent);
                 showScreen('battleship');
                 applyBsState(msg.state);
             },
             bsState: (msg) => applyBsState(msg.state),
-            bsReaction: (msg) => bsShowReaction(msg.emoji),
+            reaction: showReaction,
             opponentLeft: () => showBsLost('🚪 Adversaire déconnecté')
         },
         onLost: () => showBsLost('📡 Connexion perdue'),
@@ -631,7 +629,6 @@ function showBsLost(message) {
     bsEl.shuffle.style.display = 'none';
     bsEl.ready.style.display = 'none';
     bsEl.fire.style.display = 'none';
-    bsEl.reactions.style.display = 'none';
     bsEl.rematchStatus.textContent = '';
     // Le verrou reste porté par le DOM : on désactive toutes les cases.
     bsEl.grid.querySelectorAll('.bs-cell-target').forEach((c) => { c.disabled = true; });
@@ -655,51 +652,8 @@ bsEl.fire.addEventListener('click', () => {
     sessionSend({ type: 'fire', row, col });
 });
 
-// Une réaction par seconde : assez pour se chamailler, pas pour mitrailler. Les
-// boutons restent actifs pendant l'attente, simplement atténués : les désactiver
-// ferait perdre le focus clavier au bouton qu'on vient d'actionner.
-const BS_REACT_GAP_MS = 1000;
-let bsReactedAt = -BS_REACT_GAP_MS;
-
-bsEl.reactions.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-reaction]');
-    if (!btn || performance.now() - bsReactedAt < BS_REACT_GAP_MS) return;
-    bsReactedAt = performance.now();
-    sessionSend({ type: 'react', emoji: btn.dataset.reaction });
-    bsEl.reactions.classList.add('bs-reactions-sent');
-    btn.classList.add('bs-react-sent');
-    setTimeout(() => {
-        bsEl.reactions.classList.remove('bs-reactions-sent');
-        btn.classList.remove('bs-react-sent');
-    }, BS_REACT_GAP_MS);
-});
-
-// bsShowReaction fait surgir la réaction de l'adversaire. La durée vient d'un
-// minuteur et non de la fin de l'animation : avec les animations réduites, celle-ci
-// se termine aussitôt et l'emoji ne se verrait pas.
-const BS_REACTION_MS = 1800;
-let bsReactionTimer = 0;
-
-function bsShowReaction(emoji) {
-    bsHideReaction();
-    const face = document.createElement('span');
-    face.className = 'bs-reaction-face';
-    face.textContent = emoji;
-    const from = document.createElement('span');
-    from.className = 'bs-reaction-from';
-    from.textContent = bsOnline.opponentName;
-    bsEl.reaction.append(face, from);
-    bsReactionTimer = setTimeout(bsHideReaction, BS_REACTION_MS);
-}
-
-function bsHideReaction() {
-    clearTimeout(bsReactionTimer);
-    bsEl.reaction.replaceChildren();
-}
-
 bsEl.back.addEventListener('click', () => {
     sessionClose();
-    bsHideReaction();
     bsAimed = null;
     bsFocusCell = null;
     showScreen('games');
@@ -708,7 +662,6 @@ bsEl.back.addEventListener('click', () => {
 // Nettoyage déclenché aussi par la navigation arrière du navigateur.
 screenCleanups.battleship = () => {
     sessionClose();
-    bsHideReaction();
     bsAimed = null;
     bsFocusCell = null;
     bsCurrentState = null;

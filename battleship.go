@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"log"
 	"math/rand"
-	"slices"
 )
 
 // ============================================================
@@ -432,16 +431,6 @@ func (s *bsRoom) startRound(starter int) {
 	s.Round++
 }
 
-// bsReactions est la liste fermée des réactions qu'une joueuse peut envoyer à
-// l'autre. Chacune a son bouton dans index.html (TestBsReactionsHaveButtons).
-var bsReactions = []string{"😂", "😱", "😡", "👏", "🐟"}
-
-// BsReactionMsg n'est pas de l'état de jeu : il s'affiche puis disparaît, et le
-// perdre est sans conséquence.
-type BsReactionMsg struct {
-	Emoji string `json:"emoji"`
-}
-
 type battleshipGame struct{}
 
 func (battleshipGame) Start(r *Room) {
@@ -486,7 +475,7 @@ func (battleshipGame) Action(r *Room, p *Player, raw json.RawMessage) {
 	case "rematch":
 		bsAskRematch(r, s, p)
 	case "react":
-		bsReact(r, p, d.Emoji)
+		relayReaction(r, p, d.Emoji)
 	default:
 		log.Printf("[BS] action de type inconnu %q de %s", d.Type, p.Name)
 	}
@@ -565,19 +554,4 @@ func bsAskRematch(r *Room, s *bsRoom, p *Player) {
 		s.startRound(3 - s.Starter)
 	}
 	bsSendViews(r, s)
-}
-
-// bsReact transmet une réaction à l'adversaire, dans toutes les phases. La liste
-// est fermée : sans elle, une cliente modifiée afficherait n'importe quel texte
-// en grand sur l'écran de l'autre.
-//
-// Les réactions partagent le canal des snapshots, et sendEvent abandonne sur
-// canal plein. Elles n'en occupent donc jamais plus de la moitié : une rafale de
-// 😂 vers une cliente qui ne lit plus ne prend pas la place d'un tir.
-func bsReact(r *Room, p *Player, emoji string) {
-	opponent := r.Opponent(p)
-	if !slices.Contains(bsReactions, emoji) || len(opponent.events) >= cap(opponent.events)/2 {
-		return
-	}
-	sendEvent(opponent, "bsReaction", BsReactionMsg{Emoji: emoji})
 }
