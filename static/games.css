@@ -20,6 +20,11 @@
     background: linear-gradient(135deg, #f8f4ff, #f1e9ff);
 }
 
+/* Les blocs du hub se suivent sans le « ou » qui les sépare sur l'écran des modes. */
+#screen-games .multi-btn + .multi-btn {
+    margin-top: 1rem;
+}
+
 /* ============================================================
    PUISSANCE 4 — plateau
    ============================================================ */
