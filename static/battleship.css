@@ -320,8 +320,8 @@
     line-height: 1;
     pointer-events: none;
     opacity: 0;
-    /* Halo blanc : le glyphe passe sur --bs-hit (#ff4757), dont le rouge mange
-       celui de l'explosion. drop-shadow suit l'alpha du glyphe, là où text-shadow
+    /* Halo blanc : le glyphe se détache du bateau et du fond sombre d'une case
+       coulée. drop-shadow suit l'alpha du glyphe, là où text-shadow
        n'est pas fiable sur un emoji en couleur. */
     filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.95));
 }

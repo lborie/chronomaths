@@ -262,12 +262,14 @@ function bsArt(id, className, cols, rows) {
     return svg;
 }
 
-function bsDrawShip(grid, name, cells, sunk) {
+// status complète le nom pour les lecteurs d'écran : c'est le seul endroit où la
+// mini-carte leur dit l'état d'un bateau.
+function bsDrawShip(grid, name, cells, status) {
     if (!BS_SHIP_ART[name]) return;
     const vertical = cells.length > 1 && cells[0].col === cells[1].col;
     const svg = bsArt(BS_SHIP_ART[name], 'bs-ship', vertical ? 1 : cells.length, vertical ? cells.length : 1);
     svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', sunk ? `${name}, coulé` : name);
+    svg.setAttribute('aria-label', status ? `${name}, ${status}` : name);
     bsOverlay(grid, svg, cells);
 }
 
@@ -278,12 +280,16 @@ function bsDrawFleets(state, placement) {
     const mine = placement ? bsEl.grid : bsEl.minimap;
     const hits = bsCellSet(state.you.hits);
     for (const ship of state.you.ships || []) {
-        bsDrawShip(mine, ship.name, ship.cells, ship.sunk);
+        const damaged = ship.cells.filter((c) => hits.has(bsKeyOf(c)));
+        bsDrawShip(mine, ship.name, ship.cells, ship.sunk ? 'coulé'
+            : damaged.length ? `touché ${damaged.length} fois` : '');
         // La case touchée est rouge SOUS le bateau, qui la couvre presque : la
         // flamme redit la touche par-dessus. Une épave se lit à son fond sombre.
         if (ship.sunk) continue;
-        for (const c of ship.cells) {
-            if (hits.has(bsKeyOf(c))) bsOverlay(mine, bsArt('bs-flame-art', 'bs-flame', 1, 1), [c]);
+        for (const c of damaged) {
+            const flame = bsArt('bs-flame-art', 'bs-flame', 1, 1);
+            flame.setAttribute('aria-hidden', 'true'); // déjà dit par le bateau
+            bsOverlay(mine, flame, [c]);
         }
     }
 
@@ -293,7 +299,7 @@ function bsDrawFleets(state, placement) {
     for (const h of state.enemy.hits || []) {
         if (h.sunk) wrecks.set(h.sunk, [...(wrecks.get(h.sunk) || []), h]);
     }
-    for (const [name, cells] of wrecks) bsDrawShip(bsEl.grid, name, cells, true);
+    for (const [name, cells] of wrecks) bsDrawShip(bsEl.grid, name, cells, 'coulé');
 }
 
 // bsAim est le « viser » de « viser puis confirmer ». Les cases font ~35 px sur
@@ -335,7 +341,7 @@ function bsRestoreFocus() {
     if (!cells.length) return; // phase placement : la grille n'a aucun bouton
 
     // Les 64 boutons sont en ordre ligne par ligne, comme les cases de la
-    // minimap indexées par bsAnimateShot.
+    // minimap indexées par bsAddBoom.
     const start = bsFocusCell.row * BS_SIZE + bsFocusCell.col;
     for (let i = 0; i < cells.length; i++) {
         const cell = cells[(start + i) % cells.length];
