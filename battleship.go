@@ -261,14 +261,26 @@ type bsSelfView struct {
 	Misses []bsCell     `json:"misses"` // tirs adverses tombés à l'eau
 }
 
+// bsEnemyHit est une case adverse que J'AI touchée. Sunk porte le nom du bateau
+// si ce bateau est COULÉ, "" sinon : deux bateaux pouvant se toucher, le client
+// ne saurait pas autrement quelles touches forment l'épave à dessiner.
+//
+// Le nom voyage sur une case déjà touchée, jamais dans une liste de cases à
+// part : ce type ne peut donc pas désigner une case intacte. Il ne doit pas non
+// plus nommer un bateau encore à flot, ce que le jeu ne dit pas.
+type bsEnemyHit struct {
+	bsCell
+	Sunk string `json:"sunk"`
+}
+
 // bsEnemyView : ce que je sais de l'adversaire. AUCUN champ ne peut porter une
 // case de bateau non touchée — réintroduire la fuite exigerait d'en ajouter un,
 // ce que le test de confidentialité refuse.
 type bsEnemyView struct {
-	Hits      []bsCell `json:"hits"`
-	Misses    []bsCell `json:"misses"`
-	SunkShips []string `json:"sunkShips"`
-	Remaining int      `json:"remaining"`
+	Hits      []bsEnemyHit `json:"hits"`
+	Misses    []bsCell     `json:"misses"`
+	SunkShips []string     `json:"sunkShips"`
+	Remaining int          `json:"remaining"`
 }
 
 // bsShot décrit le dernier tir. SunkName ne porte un nom que sur
@@ -361,7 +373,15 @@ func (s *bsRoom) viewFor(idx int) bsStateMsg {
 	self.Hits, self.Misses = bsSplitShots(&them.Shots)
 
 	enemy := bsEnemyView{}
-	enemy.Hits, enemy.Misses = bsSplitShots(&me.Shots)
+	var hits []bsCell
+	hits, enemy.Misses = bsSplitShots(&me.Shots)
+	for _, c := range hits {
+		hit := bsEnemyHit{bsCell: c}
+		if ship := bsShipAt(them.Fleet, c); ship != nil && bsSunk(ship) {
+			hit.Sunk = ship.Name
+		}
+		enemy.Hits = append(enemy.Hits, hit)
+	}
 	for i := range them.Fleet {
 		if bsSunk(&them.Fleet[i]) {
 			// Légitime : toutes ses cases sont déjà des touches connues.
