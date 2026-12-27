@@ -1016,3 +1016,77 @@ func TestBsFleetHasArt(t *testing.T) {
 		}
 	}
 }
+
+// ============================================================
+// BATAILLE NAVALE EN LIGNE — RÉACTIONS
+// ============================================================
+
+// Une réaction part à l'ADVERSAIRE seule, dans toutes les phases, et ne touche
+// pas à l'état du jeu.
+func TestBsReactionReachesOnlyTheOpponent(t *testing.T) {
+	p0, p1, r, s, _ := bsReachBattle(t)
+	for _, phase := range []string{bsPlacement, bsBattle, bsOver} {
+		s.Phase = phase
+		before := *s
+		act(t, r, p0, map[string]string{"type": "react", "emoji": "😂"})
+		var got map[string]any
+		if err := json.Unmarshal(expectEvent(t, p1, "bsReaction"), &got); err != nil {
+			t.Fatal(err)
+		}
+		if want := map[string]any{"emoji": "😂"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s : reçu %v, attendu %v", phase, got, want)
+		}
+		expectNoEvent(t, p0)
+		expectNoEvent(t, p1)
+		if !reflect.DeepEqual(before, *s) {
+			t.Errorf("%s : la réaction a modifié l'état du jeu", phase)
+		}
+	}
+}
+
+// Seules les réactions prévues passent : sinon ce serait un chat, où une cliente
+// modifiée afficherait n'importe quel texte en grand sur l'écran d'une enfant.
+func TestBsReactionRefusesAnythingElse(t *testing.T) {
+	p0, p1, r, _, _ := bsReachBattle(t)
+	for _, emoji := range []string{"", "coucou", "<b>x</b>", "😂😂", "🍆"} {
+		act(t, r, p0, map[string]string{"type": "react", "emoji": emoji})
+		expectNoEvent(t, p0)
+		expectNoEvent(t, p1)
+	}
+}
+
+// Les réactions partagent le canal des snapshots, et sendEvent abandonne sur
+// canal plein : une rafale de 😂 vers une cliente qui ne lit plus ne doit pas
+// prendre la place d'un tir.
+func TestBsReactionsNeverStarveSnapshots(t *testing.T) {
+	p0, p1, r, s, idx := bsReachBattle(t)
+	players := []*Player{p0, p1}
+	shooter, target := players[idx], players[1-idx]
+	for i := 0; i < 3*cap(target.events); i++ {
+		act(t, r, shooter, map[string]string{"type": "react", "emoji": "😂"})
+	}
+	if n := len(target.events); n == 0 || n > cap(target.events)/2 {
+		t.Fatalf("%d réactions en attente, attendu entre 1 et %d", n, cap(target.events)/2)
+	}
+	c := bsEmptyCell(t, s.Sides[1-idx].Fleet)
+	act(t, r, shooter, map[string]any{"type": "fire", "row": c.Row, "col": c.Col})
+	for len(target.events) > 1 {
+		expectEvent(t, target, "bsReaction")
+	}
+	expectEvent(t, target, "bsState")
+}
+
+// Chaque réaction acceptée par le serveur a son bouton, et inversement.
+func TestBsReactionsHaveButtons(t *testing.T) {
+	html, err := staticFiles.ReadFile("static/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buttons []string
+	for _, m := range regexp.MustCompile(`data-reaction="([^"]*)"`).FindAllStringSubmatch(string(html), -1) {
+		buttons = append(buttons, m[1])
+	}
+	if !reflect.DeepEqual(buttons, bsReactions) {
+		t.Errorf("boutons = %q, réactions du serveur = %q", buttons, bsReactions)
+	}
+}
