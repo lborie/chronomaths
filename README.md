@@ -53,6 +53,8 @@ Le mode **🏁 Multi joueur** oppose deux joueurs, chacun sur son écran : on sa
 
 Une section détente, accessible depuis l'accueil via le bouton **🎮 Jeux**.
 
+**Dans les jeux en ligne, on peut s'envoyer des réactions** : 😂 😱 😡 👏 🐟. Un tap, et l'emoji surgit en grand sur l'écran de l'autre, avec ton prénom. On peut réagir à tout moment de la partie, une fois toutes les 3 secondes au plus : l'emoji ne cache donc jamais le plateau longtemps. Ces cinq-là seulement : il n'y a pas de texte libre.
+
 #### Puissance 4
 
 On clique (ou on touche) une colonne pour y laisser tomber son jeton. Le premier à aligner **4 jetons** — horizontalement, verticalement ou en diagonale — gagne : l'alignement gagnant se met à clignoter. Si le plateau se remplit sans alignement, c'est **match nul**. Deux façons d'y jouer :
@@ -137,6 +139,8 @@ chronomaths/
 ├── connect4_test.go     # Tests de la logique de plateau et du jeu en ligne
 ├── battleship.go        # Bataille navale : logique pure + jeu en ligne
 ├── battleship_test.go   # Tests du plateau, du jeu en ligne et de la confidentialité
+├── reactions.go         # Réactions emoji communes aux jeux en ligne
+├── reactions_test.go    # Tests des réactions
 ├── go.mod               # Module Go
 ├── README.md
 └── static/

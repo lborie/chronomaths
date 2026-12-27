@@ -2076,6 +2076,87 @@ body::after {
 }
 
 /* ============================================================
+   RÉACTIONS EMOJI — communes aux jeux en ligne
+   ============================================================ */
+
+/* Cinq boutons de 44 px et leurs gouttières font 252 px :
+   ils tiennent sur une ligne à 320 px. */
+.reactions {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 0.75rem;
+}
+
+/* display: flex l'emporterait sur l'attribut hidden. */
+.reactions[hidden] {
+    display: none;
+}
+
+.react-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font-size: 1.5rem;
+    line-height: 1;
+    border: 2px solid #cfe3f5;
+    border-radius: 50%;
+    background: var(--card-bg-solid);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.2s, opacity 0.2s;
+}
+
+.react-btn:focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+}
+
+/* Envoyée : le bouton choisi saute, les autres s'effacent le temps de l'attente. */
+.reactions-sent .react-btn { opacity: 0.4; cursor: default; }
+.reactions-sent .react-sent { opacity: 1; animation: reactSent 0.4s ease-out; }
+
+/* Réaction reçue, au milieu de l'écran, sans bloquer le jeu. */
+.reaction {
+    position: fixed;
+    left: 50%;
+    top: 40%;
+    z-index: 10;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+}
+
+.reaction-face {
+    font-size: clamp(7rem, 42vw, 12rem);
+    line-height: 1.1;
+    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.3));
+    animation: reactionPop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.reaction-from {
+    padding: 0.25rem 0.9rem;
+    border-radius: 999px;
+    background: var(--text);
+    color: white;
+    font-weight: 700;
+}
+
+@keyframes reactSent {
+    40% { transform: translateY(-10px) scale(1.25); }
+}
+
+@keyframes reactionPop {
+    0%   { transform: scale(0.2) rotate(-25deg); }
+    50%  { transform: scale(1.15) rotate(10deg); }
+    75%  { transform: scale(0.95) rotate(-6deg); }
+    100% { transform: none; }
+}
+
+/* ============================================================
    HOVER - only for devices with a pointer (not touch)
    ============================================================ */
 @media (hover: hover) and (pointer: fine) {
@@ -2083,6 +2164,10 @@ body::after {
         border-color: var(--primary);
         transform: translateX(5px) scale(1.02);
         box-shadow: 0 8px 25px rgba(255, 107, 107, 0.25);
+    }
+
+    .react-btn:hover {
+        transform: scale(1.12);
     }
 
     .multi-btn:not(:disabled):hover {

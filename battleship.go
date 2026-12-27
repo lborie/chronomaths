@@ -450,9 +450,10 @@ func (battleshipGame) Start(r *Room) {
 
 func (battleshipGame) Action(r *Room, p *Player, raw json.RawMessage) {
 	var d struct {
-		Type string `json:"type"`
-		Row  int    `json:"row"`
-		Col  int    `json:"col"`
+		Type  string `json:"type"`
+		Row   int    `json:"row"`
+		Col   int    `json:"col"`
+		Emoji string `json:"emoji"`
 	}
 	if err := json.Unmarshal(raw, &d); err != nil {
 		log.Printf("[BS] action illisible de %s: %v", p.Name, err)
@@ -473,6 +474,8 @@ func (battleshipGame) Action(r *Room, p *Player, raw json.RawMessage) {
 		bsPlay(r, s, p, bsCell{Row: d.Row, Col: d.Col})
 	case "rematch":
 		bsAskRematch(r, s, p)
+	case "react":
+		relayReaction(r, p, d.Emoji)
 	default:
 		log.Printf("[BS] action de type inconnu %q de %s", d.Type, p.Name)
 	}

@@ -413,10 +413,12 @@ function joinBattleshipOnline(name) {
             start: (msg) => {
                 bsOnline.seat = msg.seat;
                 bsOnline.opponentName = msg.opponent;
+                openReactions(msg.opponent);
                 showScreen('battleship');
                 applyBsState(msg.state);
             },
             bsState: (msg) => applyBsState(msg.state),
+            reaction: showReaction,
             opponentLeft: () => showBsLost('🚪 Adversaire déconnecté')
         },
         onLost: () => showBsLost('📡 Connexion perdue'),

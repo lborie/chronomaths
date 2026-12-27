@@ -190,8 +190,9 @@ func (connect4Game) Start(r *Room) {
 
 func (connect4Game) Action(r *Room, p *Player, raw json.RawMessage) {
 	var d struct {
-		Type string `json:"type"`
-		Col  int    `json:"col"`
+		Type  string `json:"type"`
+		Col   int    `json:"col"`
+		Emoji string `json:"emoji"`
 	}
 	if err := json.Unmarshal(raw, &d); err != nil {
 		log.Printf("[C4] action illisible de %s: %v", p.Name, err)
@@ -208,6 +209,8 @@ func (connect4Game) Action(r *Room, p *Player, raw json.RawMessage) {
 		c4Play(r, s, p, d.Col)
 	case "rematch":
 		c4AskRematch(r, s, p)
+	case "react":
+		relayReaction(r, p, d.Emoji)
 	}
 }
 
